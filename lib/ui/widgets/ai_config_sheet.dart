@@ -317,58 +317,60 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
               ],
               const SizedBox(height: 12),
               if (preset.isCustom) ...[
-                Container(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
-                  decoration: BoxDecoration(
-                    color: cs.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.aiCapabilitiesLabel,
-                        style: tt.labelMedium?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
+                Material(
+                  color: cs.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.aiCapabilitiesLabel,
+                          style: tt.labelMedium?.copyWith(
+                            color: cs.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        s.aiCustomCapsHint,
-                        style: tt.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
+                        const SizedBox(height: 4),
+                        Text(
+                          s.aiCustomCapsHint,
+                          style: tt.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      SwitchListTile(
-                        key: const ValueKey('ai_custom_supports_images_switch'),
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: Text(
-                          s.aiCustomSupportsImagesLabel,
-                          style: tt.bodyMedium,
+                        SwitchListTile(
+                          key: const ValueKey(
+                              'ai_custom_supports_images_switch'),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(
+                            s.aiCustomSupportsImagesLabel,
+                            style: tt.bodyMedium,
+                          ),
+                          value: _customSupportsImages,
+                          onChanged: (v) {
+                            AppHaptics.selection();
+                            setState(() => _customSupportsImages = v);
+                          },
                         ),
-                        value: _customSupportsImages,
-                        onChanged: (v) {
-                          AppHaptics.selection();
-                          setState(() => _customSupportsImages = v);
-                        },
-                      ),
-                      SwitchListTile(
-                        key: const ValueKey('ai_custom_supports_pdf_switch'),
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: Text(
-                          s.aiCustomSupportsPdfLabel,
-                          style: tt.bodyMedium,
+                        SwitchListTile(
+                          key: const ValueKey('ai_custom_supports_pdf_switch'),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(
+                            s.aiCustomSupportsPdfLabel,
+                            style: tt.bodyMedium,
+                          ),
+                          value: _customSupportsPdf,
+                          onChanged: (v) {
+                            AppHaptics.selection();
+                            setState(() => _customSupportsPdf = v);
+                          },
                         ),
-                        value: _customSupportsPdf,
-                        onChanged: (v) {
-                          AppHaptics.selection();
-                          setState(() => _customSupportsPdf = v);
-                        },
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ] else ...[
