@@ -624,6 +624,8 @@ class AppSettings {
   final String aiBaseUrl;
   final String aiApiKey;
   final String aiModel;
+  final bool aiCustomSupportsImages;
+  final bool aiCustomSupportsPdf;
 
   const AppSettings({
     this.themeMode = 'system',
@@ -646,6 +648,8 @@ class AppSettings {
     this.aiBaseUrl = '',
     this.aiApiKey = '',
     this.aiModel = 'gemini-2.5-flash',
+    this.aiCustomSupportsImages = false,
+    this.aiCustomSupportsPdf = false,
   });
 
   bool get isAiConfigured =>
@@ -674,6 +678,8 @@ class AppSettings {
     String? aiBaseUrl,
     String? aiApiKey,
     String? aiModel,
+    bool? aiCustomSupportsImages,
+    bool? aiCustomSupportsPdf,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -698,6 +704,9 @@ class AppSettings {
       aiBaseUrl: aiBaseUrl ?? this.aiBaseUrl,
       aiApiKey: aiApiKey ?? this.aiApiKey,
       aiModel: aiModel ?? this.aiModel,
+      aiCustomSupportsImages:
+          aiCustomSupportsImages ?? this.aiCustomSupportsImages,
+      aiCustomSupportsPdf: aiCustomSupportsPdf ?? this.aiCustomSupportsPdf,
     );
   }
 }

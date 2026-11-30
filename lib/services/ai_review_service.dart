@@ -14,6 +14,7 @@ class AiProviderPreset {
   final String defaultBaseUrl;
   final String defaultModel;
   final List<String> suggestedModels;
+  final bool supportsImages;
   final bool supportsPdf;
   final bool isCustom;
 
@@ -23,6 +24,7 @@ class AiProviderPreset {
     required this.defaultBaseUrl,
     required this.defaultModel,
     required this.suggestedModels,
+    this.supportsImages = false,
     this.supportsPdf = false,
     this.isCustom = false,
   });
@@ -66,6 +68,11 @@ class AiAttachment {
       skippedReason == null && (textContent != null || base64Data != null);
 
   bool get isBinary => base64Data != null;
+
+  bool get isUnsupportedMedia =>
+      skippedReason == 'pdf_unsupported' ||
+      skippedReason == 'pdf_requires_gemini' ||
+      skippedReason == 'image_unsupported';
 
   static const int maxTextChars = 40000;
   static const int maxImageBytes = 4 * 1024 * 1024;
@@ -133,6 +140,7 @@ class AiAttachment {
     String path, {
     required String role,
     required bool supportsPdf,
+    bool supportsImages = true,
   }) async {
     final name = p.basename(path);
     final ext = p.extension(name).toLowerCase();
@@ -177,6 +185,15 @@ class AiAttachment {
 
     final imgMime = _imageMimeTypes[ext];
     if (imgMime != null) {
+      if (!supportsImages) {
+        return AiAttachment(
+          name: name,
+          role: role,
+          sizeBytes: sizeBytes,
+          mimeType: imgMime,
+          skippedReason: 'image_unsupported',
+        );
+      }
       if (sizeBytes > maxImageBytes) {
         return AiAttachment(
           name: name,
@@ -201,7 +218,8 @@ class AiAttachment {
           name: name,
           role: role,
           sizeBytes: sizeBytes,
-          skippedReason: 'pdf_requires_gemini',
+          mimeType: 'application/pdf',
+          skippedReason: 'pdf_unsupported',
         );
       }
       if (sizeBytes > maxPdfBytes) {
@@ -469,6 +487,7 @@ class AiReviewService {
         'gemini-2.5-pro',
         'gemini-2.0-flash',
       ],
+      supportsImages: true,
       supportsPdf: true,
     ),
     AiProviderPreset(
@@ -481,6 +500,8 @@ class AiReviewService {
         'gpt-4o',
         'o4-mini',
       ],
+      supportsImages: true,
+      supportsPdf: true,
     ),
     AiProviderPreset(
       id: 'openrouter',
@@ -492,6 +513,8 @@ class AiReviewService {
         'meta-llama/llama-3.3-70b-instruct:free',
         'openai/gpt-4o-mini',
       ],
+      supportsImages: true,
+      supportsPdf: true,
     ),
     AiProviderPreset(
       id: 'groq',
@@ -517,6 +540,22 @@ class AiReviewService {
     return presets.firstWhere(
       (p) => p.id == id,
       orElse: () => presets.first,
+    );
+  }
+
+  static ({bool supportsImages, bool supportsPdf}) capabilitiesFor(
+    AppSettings settings,
+  ) {
+    final preset = presetFor(settings.aiProvider);
+    if (preset.isCustom) {
+      return (
+        supportsImages: settings.aiCustomSupportsImages,
+        supportsPdf: settings.aiCustomSupportsPdf,
+      );
+    }
+    return (
+      supportsImages: preset.supportsImages,
+      supportsPdf: preset.supportsPdf,
     );
   }
 
@@ -930,19 +969,35 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
             a.base64Data != null &&
             (a.mimeType?.startsWith('image/') ?? false))
         .toList();
+    final pdfAttachments = attachments
+        .where((a) =>
+            a.isBinary &&
+            a.base64Data != null &&
+            a.mimeType == 'application/pdf')
+        .toList();
 
-    final dynamic userContent = imageAttachments.isEmpty
-        ? userPrompt
-        : <Map<String, dynamic>>[
-            {'type': 'text', 'text': userPrompt},
-            for (final img in imageAttachments)
-              {
-                'type': 'image_url',
-                'image_url': {
-                  'url': 'data:${img.mimeType};base64,${img.base64Data}',
-                },
-              },
-          ];
+    final dynamic userContent =
+        (imageAttachments.isEmpty && pdfAttachments.isEmpty)
+            ? userPrompt
+            : <Map<String, dynamic>>[
+                {'type': 'text', 'text': userPrompt},
+                for (final img in imageAttachments)
+                  {
+                    'type': 'image_url',
+                    'image_url': {
+                      'url': 'data:${img.mimeType};base64,${img.base64Data}',
+                    },
+                  },
+                for (final pdf in pdfAttachments)
+                  {
+                    'type': 'file',
+                    'file': {
+                      'filename': pdf.name,
+                      'file_data':
+                          'data:application/pdf;base64,${pdf.base64Data}',
+                    },
+                  },
+              ];
 
     final clampedTokens = maxTokens > 4096 ? 4096 : maxTokens;
     final body = {
@@ -1083,8 +1138,8 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
           statusCode: status,
           code: 'rate_limited',
         ),
-      400 || 413 => AiServiceException(
-          'Provider rejected the request ($status) — payload may be too large or attachment unsupported.$suffix',
+      400 || 413 || 422 => AiServiceException(
+          'Provider rejected the request ($status) — payload may be too large or the selected model does not support attached PDF/images. Try another model or disable PDF/image support in AI Settings.$suffix',
           statusCode: status,
           code: 'bad_request',
         ),

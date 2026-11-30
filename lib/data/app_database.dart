@@ -332,6 +332,10 @@ class AppDatabase {
       aiBaseUrl: map['ai_base_url'] ?? '',
       aiApiKey: map['ai_api_key'] ?? '',
       aiModel: map['ai_model'] ?? 'gemini-2.5-flash',
+      aiCustomSupportsImages:
+          (map['ai_custom_supports_images'] ?? 'false') == 'true',
+      aiCustomSupportsPdf:
+          (map['ai_custom_supports_pdf'] ?? 'false') == 'true',
     );
   }
 

@@ -925,6 +925,14 @@ class AppState extends ChangeNotifier {
     await _db.saveSetting('ai_base_url', updated.aiBaseUrl);
     await _db.saveSetting('ai_api_key', updated.aiApiKey);
     await _db.saveSetting('ai_model', updated.aiModel);
+    await _db.saveSetting(
+      'ai_custom_supports_images',
+      updated.aiCustomSupportsImages.toString(),
+    );
+    await _db.saveSetting(
+      'ai_custom_supports_pdf',
+      updated.aiCustomSupportsPdf.toString(),
+    );
     AppLogger.instance.enabled = updated.diagnosticsEnabled;
     notifyListeners();
 

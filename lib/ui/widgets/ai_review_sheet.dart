@@ -33,6 +33,8 @@ Future<void> showAiReviewSheet(
   );
 }
 
+enum _UnsupportedMediaAction { cancel, configure, continueWithout }
+
 class _AiReviewSheet extends StatefulWidget {
   final Assignment assignment;
   final PlatformFile? initialPickedFile;
@@ -124,6 +126,7 @@ class _AiReviewSheetState extends State<_AiReviewSheet> {
     final s = app.s;
     final settings = app.settings;
     final preset = AiReviewService.presetFor(settings.aiProvider);
+    final caps = AiReviewService.capabilitiesFor(settings);
 
     setState(() {
       _running = true;
@@ -141,7 +144,8 @@ class _AiReviewSheetState extends State<_AiReviewSheet> {
           await AiAttachment.fromFile(
             lf.path,
             role: 'submission',
-            supportsPdf: preset.supportsPdf,
+            supportsPdf: caps.supportsPdf,
+            supportsImages: caps.supportsImages,
           ),
         );
       }
@@ -152,7 +156,8 @@ class _AiReviewSheetState extends State<_AiReviewSheet> {
           await AiAttachment.fromFile(
             dPath,
             role: 'submission',
-            supportsPdf: preset.supportsPdf,
+            supportsPdf: caps.supportsPdf,
+            supportsImages: caps.supportsImages,
           ),
         );
       }
@@ -165,7 +170,8 @@ class _AiReviewSheetState extends State<_AiReviewSheet> {
           await AiAttachment.fromFile(
             path,
             role: 'submission',
-            supportsPdf: preset.supportsPdf,
+            supportsPdf: caps.supportsPdf,
+            supportsImages: caps.supportsImages,
           ),
         );
       }
@@ -178,7 +184,8 @@ class _AiReviewSheetState extends State<_AiReviewSheet> {
             await AiAttachment.fromFile(
               path,
               role: 'spec',
-              supportsPdf: preset.supportsPdf,
+              supportsPdf: caps.supportsPdf,
+              supportsImages: caps.supportsImages,
             ),
           );
         }
@@ -186,11 +193,39 @@ class _AiReviewSheetState extends State<_AiReviewSheet> {
 
       final included = attachments.where((a) => a.isIncluded).toList();
       final skipped = attachments.where((a) => !a.isIncluded).toList();
+      final unsupportedMedia =
+          skipped.where((a) => a.isUnsupportedMedia).toList();
       final pasted = _pasteCtrl.text.trim();
+      final hasOtherContent = included.isNotEmpty ||
+          pasted.isNotEmpty ||
+          widget.assignment.intro.trim().isNotEmpty;
 
-      if (included.isEmpty &&
-          pasted.isEmpty &&
-          widget.assignment.intro.trim().isEmpty) {
+      if (unsupportedMedia.isNotEmpty) {
+        if (!mounted) return;
+        final action = await _confirmUnsupportedMedia(
+          unsupportedMedia: unsupportedMedia,
+          preset: preset,
+          modelName: settings.aiModel.trim(),
+          hasOtherContent: hasOtherContent,
+        );
+        if (!mounted) return;
+        if (action == _UnsupportedMediaAction.configure) {
+          setState(() {
+            _running = false;
+            _skippedAttachments = skipped;
+          });
+          await showAiConfigSheet(context);
+          return;
+        }
+        if (action != _UnsupportedMediaAction.continueWithout) {
+          setState(() {
+            _skippedAttachments = skipped;
+          });
+          return;
+        }
+      }
+
+      if (!hasOtherContent) {
         if (!mounted) return;
         setState(() {
           _skippedAttachments = skipped;
@@ -221,6 +256,95 @@ class _AiReviewSheetState extends State<_AiReviewSheet> {
     } finally {
       if (mounted) setState(() => _running = false);
     }
+  }
+
+  Future<_UnsupportedMediaAction> _confirmUnsupportedMedia({
+    required List<AiAttachment> unsupportedMedia,
+    required AiProviderPreset preset,
+    required String modelName,
+    required bool hasOtherContent,
+  }) async {
+    final s = context.read<AppState>().s;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final hasImages =
+        unsupportedMedia.any((a) => a.skippedReason == 'image_unsupported');
+    final hasPdf = unsupportedMedia.any(
+      (a) =>
+          a.skippedReason == 'pdf_unsupported' ||
+          a.skippedReason == 'pdf_requires_gemini',
+    );
+
+    final result = await showDialog<_UnsupportedMediaAction>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('ai_unsupported_media_dialog'),
+        icon: Icon(
+          Icons.warning_amber_rounded,
+          color: cs.tertiary,
+        ),
+        title: Text(s.aiUnsupportedMediaDialogTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                s.aiUnsupportedMediaDialogBody(
+                  providerLabel: preset.label,
+                  modelName: modelName,
+                  hasImages: hasImages,
+                  hasPdf: hasPdf,
+                  isCustom: preset.isCustom,
+                ),
+                style: tt.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final item in unsupportedMedia)
+                      Text(
+                        '• ${item.name}',
+                        style: tt.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(_UnsupportedMediaAction.cancel),
+            child: Text(s.cancel),
+          ),
+          if (hasOtherContent)
+            TextButton(
+              key: const ValueKey('ai_unsupported_continue_btn'),
+              onPressed: () => Navigator.of(ctx)
+                  .pop(_UnsupportedMediaAction.continueWithout),
+              child: Text(s.aiUnsupportedMediaContinueBtn),
+            ),
+          FilledButton(
+            key: const ValueKey('ai_unsupported_configure_btn'),
+            onPressed: () =>
+                Navigator.of(ctx).pop(_UnsupportedMediaAction.configure),
+            child: Text(s.aiUnsupportedMediaConfigureBtn),
+          ),
+        ],
+      ),
+    );
+    return result ?? _UnsupportedMediaAction.cancel;
   }
 
   @override

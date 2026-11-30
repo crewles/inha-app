@@ -968,8 +968,21 @@ class S {
   String get aiModelHint =>
       isRu ? 'Например: gemini-2.5-flash' : 'e.g. gemini-2.5-flash';
   String get aiFreeKeyHint => isRu
-      ? 'Бесплатный ключ можно получить в Google AI Studio (Gemini) или OpenRouter (:free). Gemini также умеет читать PDF.'
-      : 'You can get a free API key from Google AI Studio (Gemini) or OpenRouter (:free). Gemini also supports PDF attachments.';
+      ? 'Бесплатный ключ можно получить в Google AI Studio (Gemini) или OpenRouter (:free). Gemini, OpenAI и OpenRouter поддерживают фото и PDF.'
+      : 'You can get a free API key from Google AI Studio (Gemini) or OpenRouter (:free). Gemini, OpenAI, and OpenRouter support images and PDF.';
+  String get aiCapabilitiesLabel =>
+      isRu ? 'Возможности модели' : 'Model Capabilities';
+  String get aiCapText => isRu ? 'Текст' : 'Text';
+  String get aiCapImages => isRu ? 'Фото' : 'Images';
+  String get aiCapPdf => 'PDF';
+  String get aiCustomSupportsImagesLabel => isRu
+      ? 'Поддерживает изображения (фото и скриншоты)'
+      : 'Supports images (photos & screenshots)';
+  String get aiCustomSupportsPdfLabel =>
+      isRu ? 'Поддерживает PDF-документы' : 'Supports PDF documents';
+  String get aiCustomCapsHint => isRu
+      ? 'Включите, если ваша кастомная модель умеет анализировать фото или PDF через OpenAI-совместимый API.'
+      : 'Enable if your custom model can analyze images or PDFs via an OpenAI-compatible API.';
   String get aiTestConnectionBtn => isRu ? 'Проверить ключ' : 'Test Key';
   String get aiTestingConnection => isRu ? 'Проверка...' : 'Testing...';
   String aiConnectionSuccess(String reply) =>
@@ -1029,9 +1042,12 @@ class S {
       isRu ? 'Пропущенные файлы' : 'Skipped Files';
   String aiSkipReasonText(String code) {
     return switch (code) {
-      'pdf_requires_gemini' => isRu
-          ? 'Отправка PDF поддерживается только для Google Gemini'
-          : 'PDF attachments are only supported with Google Gemini',
+      'pdf_unsupported' || 'pdf_requires_gemini' => isRu
+          ? 'Текущая модель не поддерживает PDF (выберите Gemini, OpenAI, OpenRouter или включите PDF для Custom)'
+          : 'Current model does not support PDF (choose Gemini, OpenAI, OpenRouter, or enable PDF for Custom)',
+      'image_unsupported' => isRu
+          ? 'Текущая модель не поддерживает изображения (выберите мультимодальную модель или включите фото для Custom)'
+          : 'Current model does not support images (choose a vision model or enable images for Custom)',
       'too_large' => isRu
           ? 'Файл слишком большой для прямой отправки'
           : 'File is too large for inline upload',
@@ -1042,6 +1058,40 @@ class S {
           : 'Unsupported binary format (paste text manually)',
     };
   }
+
+  String get aiUnsupportedMediaDialogTitle => isRu
+      ? 'Модель не поддерживает часть файлов'
+      : 'Model Cannot Process Some Files';
+
+  String aiUnsupportedMediaDialogBody({
+    required String providerLabel,
+    required String modelName,
+    required bool hasImages,
+    required bool hasPdf,
+    required bool isCustom,
+  }) {
+    final mediaKind = switch ((hasImages, hasPdf)) {
+      (true, true) => isRu ? 'изображения и PDF-файлы' : 'images and PDF files',
+      (true, false) => isRu ? 'изображения (фото/скриншоты)' : 'images (photos/screenshots)',
+      (false, true) => isRu ? 'PDF-файлы' : 'PDF files',
+      _ => isRu ? 'эти файлы' : 'these files',
+    };
+    final modelDisplay =
+        modelName.isNotEmpty ? '$providerLabel ($modelName)' : providerLabel;
+    final base = isRu
+        ? 'Текущая модель $modelDisplay не поддерживает обработку $mediaKind (фото, сканы, формулы). Чтобы проверить эти файлы, выберите модель, которая это умеет (например, Google Gemini, OpenAI или OpenRouter).'
+        : 'The current model $modelDisplay does not support $mediaKind (photos, scans, formulas). To review these files properly, switch to a model that supports them (such as Google Gemini, OpenAI, or OpenRouter).';
+    if (!isCustom) return base;
+    final customHint = isRu
+        ? '\n\nЕсли ваша кастомная модель всё-таки умеет анализировать фото или PDF, включите соответствующий переключатель в настройках ИИ.'
+        : '\n\nIf your custom model actually supports images or PDFs, enable the corresponding toggle in AI Settings.';
+    return '$base$customHint';
+  }
+
+  String get aiUnsupportedMediaConfigureBtn =>
+      isRu ? 'Настроить модель' : 'Configure Model';
+  String get aiUnsupportedMediaContinueBtn =>
+      isRu ? 'Продолжить без них' : 'Continue Without Them';
 
   String get aiDisclaimer => isRu
       ? 'Предварительная ИИ-проверка по вашему ключу. Это не официальная оценка и не замена проверке преподавателя.'

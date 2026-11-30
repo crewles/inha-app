@@ -33,6 +33,8 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
   late TextEditingController _baseUrlCtrl;
   late TextEditingController _apiKeyCtrl;
   late TextEditingController _modelCtrl;
+  late bool _customSupportsImages;
+  late bool _customSupportsPdf;
   bool _obscureKey = true;
   bool _testing = false;
   bool _saving = false;
@@ -51,6 +53,8 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
           ? settings.aiModel
           : AiReviewService.presetFor(_provider).defaultModel,
     );
+    _customSupportsImages = settings.aiCustomSupportsImages;
+    _customSupportsPdf = settings.aiCustomSupportsPdf;
   }
 
   @override
@@ -90,6 +94,8 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
       aiBaseUrl: preset.isCustom ? _baseUrlCtrl.text.trim() : '',
       aiApiKey: _apiKeyCtrl.text.trim(),
       aiModel: _modelCtrl.text.trim(),
+      aiCustomSupportsImages: _customSupportsImages,
+      aiCustomSupportsPdf: _customSupportsPdf,
     );
   }
 
@@ -309,6 +315,85 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
                   ],
                 ),
               ],
+              const SizedBox(height: 12),
+              if (preset.isCustom) ...[
+                Container(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.aiCapabilitiesLabel,
+                        style: tt.labelMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        s.aiCustomCapsHint,
+                        style: tt.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      SwitchListTile(
+                        key: const ValueKey('ai_custom_supports_images_switch'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(
+                          s.aiCustomSupportsImagesLabel,
+                          style: tt.bodyMedium,
+                        ),
+                        value: _customSupportsImages,
+                        onChanged: (v) {
+                          AppHaptics.selection();
+                          setState(() => _customSupportsImages = v);
+                        },
+                      ),
+                      SwitchListTile(
+                        key: const ValueKey('ai_custom_supports_pdf_switch'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(
+                          s.aiCustomSupportsPdfLabel,
+                          style: tt.bodyMedium,
+                        ),
+                        value: _customSupportsPdf,
+                        onChanged: (v) {
+                          AppHaptics.selection();
+                          setState(() => _customSupportsPdf = v);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _capChip(cs, tt, Icons.notes_rounded, s.aiCapText, true),
+                    _capChip(
+                      cs,
+                      tt,
+                      Icons.image_outlined,
+                      s.aiCapImages,
+                      preset.supportsImages,
+                    ),
+                    _capChip(
+                      cs,
+                      tt,
+                      Icons.picture_as_pdf_outlined,
+                      s.aiCapPdf,
+                      preset.supportsPdf,
+                    ),
+                  ],
+                ),
+              ],
               if (_testMessage != null) ...[
                 const SizedBox(height: 12),
                 Container(
@@ -403,6 +488,43 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _capChip(
+    ColorScheme cs,
+    TextTheme tt,
+    IconData icon,
+    String label,
+    bool supported,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: supported
+            ? cs.secondaryContainer.withValues(alpha: 0.7)
+            : cs.surfaceContainerHighest.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            supported ? icon : Icons.block_rounded,
+            size: 14,
+            color: supported ? cs.onSecondaryContainer : cs.onSurfaceVariant,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: tt.labelSmall?.copyWith(
+              color: supported ? cs.onSecondaryContainer : cs.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+              decoration: supported ? null : TextDecoration.lineThrough,
+            ),
+          ),
+        ],
       ),
     );
   }

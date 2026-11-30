@@ -2255,10 +2255,181 @@ Here is your review:
       expect(zipAtt.textContent, contains('src/Main.java'));
       expect(zipAtt.textContent, contains('public class Main { }'));
       expect(zipAtt.textContent, isNot(contains('Main.class')));
+
+      final pdfFile = File('${tmpDir.path}/HW_9.pdf');
+      await pdfFile.writeAsBytes(utf8.encode('%PDF-1.4 fake'));
+      final pdfBlocked = await AiAttachment.fromFile(
+        pdfFile.path,
+        role: 'submission',
+        supportsPdf: false,
+      );
+      expect(pdfBlocked.isIncluded, isFalse);
+      expect(pdfBlocked.skippedReason, 'pdf_unsupported');
+      expect(pdfBlocked.isUnsupportedMedia, isTrue);
+
+      final pdfAllowed = await AiAttachment.fromFile(
+        pdfFile.path,
+        role: 'submission',
+        supportsPdf: true,
+      );
+      expect(pdfAllowed.isIncluded, isTrue);
+      expect(pdfAllowed.mimeType, 'application/pdf');
+
+      final imgFile = File('${tmpDir.path}/photo.png');
+      await imgFile.writeAsBytes([0x89, 0x50, 0x4e, 0x47]);
+      final imgBlocked = await AiAttachment.fromFile(
+        imgFile.path,
+        role: 'submission',
+        supportsPdf: false,
+        supportsImages: false,
+      );
+      expect(imgBlocked.isIncluded, isFalse);
+      expect(imgBlocked.skippedReason, 'image_unsupported');
+      expect(imgBlocked.isUnsupportedMedia, isTrue);
     } finally {
       if (await tmpDir.exists()) {
         await tmpDir.delete(recursive: true);
       }
     }
+  });
+
+  test(
+      'AiReviewService capabilitiesFor and OpenAI-compatible PDF payload work',
+      () async {
+    expect(
+      AiReviewService.capabilitiesFor(const AppSettings(aiProvider: 'openai')),
+      (supportsImages: true, supportsPdf: true),
+    );
+    expect(
+      AiReviewService.capabilitiesFor(
+          const AppSettings(aiProvider: 'openrouter')),
+      (supportsImages: true, supportsPdf: true),
+    );
+    expect(
+      AiReviewService.capabilitiesFor(const AppSettings(aiProvider: 'groq')),
+      (supportsImages: false, supportsPdf: false),
+    );
+    expect(
+      AiReviewService.capabilitiesFor(
+        const AppSettings(
+          aiProvider: 'custom',
+          aiCustomSupportsImages: true,
+          aiCustomSupportsPdf: false,
+        ),
+      ),
+      (supportsImages: true, supportsPdf: false),
+    );
+
+    RequestOptions? captured;
+    final dio = Dio()
+      ..httpClientAdapter = _FakeHttpAdapter((options) async {
+        captured = options;
+        return ResponseBody.fromString(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content': jsonEncode({
+                    'summary': 'PDF reviewed',
+                    'estimated_score': '20/20',
+                    'checklist': [],
+                    'issues': [],
+                    'suggestions': [],
+                  }),
+                },
+              }
+            ],
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      });
+
+    final service = AiReviewService(dio: dio);
+    final res = await service.reviewHomework(
+      settings: const AppSettings(
+        language: 'en',
+        aiProvider: 'openai',
+        aiApiKey: 'sk-test-pdf',
+        aiModel: 'gpt-4o-mini',
+      ),
+      assignment: FakeAppState().allAssignments.first,
+      mode: AiCheckMode.requirements,
+      attachments: [
+        AiAttachment(
+          name: 'HW_9.pdf',
+          role: 'submission',
+          sizeBytes: 12,
+          base64Data: base64Encode(utf8.encode('%PDF-1.4')),
+          mimeType: 'application/pdf',
+        ),
+      ],
+    );
+    expect(res.summary, 'PDF reviewed');
+    expect(captured, isNotNull);
+    final messages = (captured!.data as Map)['messages'] as List;
+    final userContent = (messages[1] as Map)['content'] as List;
+    final filePart =
+        userContent.whereType<Map>().firstWhere((p) => p['type'] == 'file');
+    final fileObj = filePart['file'] as Map;
+    expect(fileObj['filename'], 'HW_9.pdf');
+    expect(
+      (fileObj['file_data'] as String).startsWith('data:application/pdf;base64,'),
+      isTrue,
+    );
+  });
+
+  testWidgets('AiConfigSheet saves Custom image and PDF capability toggles',
+      (tester) async {
+    final app = FakeAppState();
+    await tester.pumpWidget(_wrap(app, const SettingsScreen()));
+    await tester.pumpAndSettle();
+
+    final tile = find.byKey(const ValueKey('settings_ai_config_tile'));
+    await tester.scrollUntilVisible(
+      tile,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('ai_provider_chip_custom')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('ai_base_url_field')),
+      'https://my-proxy.example.com/v1',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('ai_api_key_field')),
+      'sk-custom-key',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('ai_model_field')),
+      'my-vision-model',
+    );
+
+    final imgSwitch =
+        find.byKey(const ValueKey('ai_custom_supports_images_switch'));
+    final pdfSwitch =
+        find.byKey(const ValueKey('ai_custom_supports_pdf_switch'));
+    await tester.ensureVisible(imgSwitch);
+    await tester.tap(imgSwitch);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(pdfSwitch);
+    await tester.tap(pdfSwitch);
+    await tester.pumpAndSettle();
+
+    final saveBtn = find.byKey(const ValueKey('ai_save_btn'));
+    await tester.ensureVisible(saveBtn);
+    await tester.tap(saveBtn);
+    await tester.pumpAndSettle();
+
+    expect(app.settings.aiProvider, 'custom');
+    expect(app.settings.aiCustomSupportsImages, isTrue);
+    expect(app.settings.aiCustomSupportsPdf, isTrue);
   });
 }
