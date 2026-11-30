@@ -1112,4 +1112,76 @@ class S {
   String get aiCachedNotice => isRu
       ? 'Сохранённый результат прошлой проверки'
       : 'Saved result from your previous check';
+
+  // Document Scanner (Google ML Kit)
+  String get docScannerTitle =>
+      isRu ? 'Сканер документов' : 'Document Scanner';
+  String get docScannerSub => isRu
+      ? 'Сканирование конспектов и работ в PDF (ML Kit)'
+      : 'Scan homework and notes to PDF (ML Kit)';
+  String get docScannerScanBtn =>
+      isRu ? 'Сканировать в PDF' : 'Scan to PDF';
+  String get docScannerScanShort => isRu ? 'Скан PDF' : 'Scan PDF';
+  String get docScannerScanning =>
+      isRu ? 'Открытие сканера...' : 'Opening scanner...';
+  String get docScannerEmptyTitle =>
+      isRu ? 'Пока нет сохранённых сканов' : 'No scanned PDFs yet';
+  String get docScannerEmptySub => isRu
+      ? 'Сфотографируйте листы работы или конспекта — Google ML Kit автоматически выровняет края, применит фильтры и соберёт PDF офлайн.'
+      : 'Capture homework pages or notes — Google ML Kit will auto-crop, enhance, and build a PDF offline.';
+  String get docScannerModeLabel => isRu ? 'Режим ML Kit' : 'ML Kit Mode';
+  String get docScannerModeFull => isRu ? 'Полный' : 'Full';
+  String get docScannerModeFilter => isRu ? 'Фильтры' : 'Filters';
+  String get docScannerModeBase => isRu ? 'Базовый' : 'Base';
+  String get docScannerSavedToast =>
+      isRu ? 'PDF сохранён' : 'PDF saved';
+  String docScannerSavedPagesToast(int pages) => isRu
+      ? 'PDF сохранён ($pages стр.)'
+      : 'PDF saved ($pages ${pages == 1 ? 'page' : 'pages'})';
+  String get docScannerAttachedToast =>
+      isRu ? 'Скан прикреплён к заданию' : 'Scan attached to assignment';
+  String get docScannerRenameTitle =>
+      isRu ? 'Переименовать скан' : 'Rename scan';
+  String get docScannerRenameHint =>
+      isRu ? 'Название файла (без .pdf)' : 'File name (without .pdf)';
+  String get docScannerRenameBtn => isRu ? 'Сохранить' : 'Save';
+  String get docScannerRenamedToast =>
+      isRu ? 'Файл переименован' : 'File renamed';
+  String get docScannerDeleteTitle =>
+      isRu ? 'Удалить скан?' : 'Delete scan?';
+  String get docScannerDeleteSub => isRu
+      ? 'PDF-файл будет удалён с устройства.'
+      : 'The PDF file will be removed from this device.';
+  String get docScannerDeleteBtn => isRu ? 'Удалить' : 'Delete';
+  String get docScannerDeletedToast =>
+      isRu ? 'Скан удалён' : 'Scan deleted';
+  String get docScannerOpenBtn => isRu ? 'Открыть' : 'Open';
+  String get docScannerUseBtn => isRu ? 'Выбрать' : 'Use';
+  String get docScannerCancelBtn => isRu ? 'Отмена' : 'Cancel';
+  String get docScannerRecentHeader =>
+      isRu ? 'СОХРАНЁННЫЕ СКАНЫ' : 'SAVED SCANS';
+  String get docScannerAndroidOnly => isRu
+      ? 'Сканер документов ML Kit доступен только на Android.'
+      : 'ML Kit Document Scanner is only available on Android.';
+  String get docScannerPostScanTitle =>
+      isRu ? 'Скан готов — что сделать?' : 'Scan ready — what next?';
+  String get docScannerAttachToAssignment =>
+      isRu ? 'Прикрепить к заданию' : 'Attach to assignment';
+  String get docScannerAttachToAssignmentSub => isRu
+      ? 'Открыть задание с уже прикреплённым PDF'
+      : 'Open an assignment with this PDF attached';
+  String get docScannerSaveAsDraft =>
+      isRu ? 'Сохранить как черновик' : 'Save as draft';
+  String get docScannerSaveAsDraftSub => isRu
+      ? 'Добавить PDF в «Файлы и черновики» для сдачи позже'
+      : 'Stage this PDF in Drafts to submit later';
+  String get docScannerKeepInScans =>
+      isRu ? 'Оставить в сканах' : 'Keep in scans';
+  String get docScannerPickAssignmentTitle =>
+      isRu ? 'Выберите задание' : 'Choose an assignment';
+  String get docScannerNoUploadableAssignments => isRu
+      ? 'Нет доступных заданий для загрузки файла'
+      : 'No assignments available for file upload';
+  String get docScannerDraftSavedToast =>
+      isRu ? 'Скан сохранён в черновики' : 'Scan saved to drafts';
 }

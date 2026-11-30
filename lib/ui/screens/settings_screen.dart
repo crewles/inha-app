@@ -14,6 +14,7 @@ import '../widgets/ai_config_sheet.dart';
 import '../widgets/app_haptics.dart';
 import '../widgets/expressive_sheets.dart';
 import '../widgets/expressive_widgets.dart';
+import 'document_scanner_screen.dart';
 import 'drafts_screen.dart';
 import 'logs_screen.dart';
 import 'privacy_policy_screen.dart';
@@ -1246,6 +1247,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               size: 20,
                               color: cs.onSurfaceVariant,
                             ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                _divider(cs),
+                Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const ValueKey('settings_doc_scanner_btn'),
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      AppHaptics.selection();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const DocumentScannerScreen(),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 6),
+                      child: Row(
+                        children: [
+                          SquircleIcon(
+                            size: 40,
+                            radius: 14,
+                            iconSize: 20,
+                            icon: Icons.document_scanner_outlined,
+                            backgroundColor: cs.primaryFixed,
+                            iconColor: cs.onPrimaryFixed,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  s.docScannerTitle,
+                                  style: tt.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  s.docScannerSub,
+                                  style: tt.bodySmall?.copyWith(
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: cs.onSurfaceVariant,
+                          ),
                         ],
                       ),
                     ),

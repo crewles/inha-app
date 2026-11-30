@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/models.dart';
+import '../../services/document_scanner_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/ai_review_sheet.dart';
 import '../widgets/app_haptics.dart';
@@ -13,8 +14,13 @@ import 'course_detail_screen.dart';
 
 class AssignmentDetailScreen extends StatefulWidget {
   final Assignment assignment;
+  final PlatformFile? initialPickedFile;
 
-  const AssignmentDetailScreen({super.key, required this.assignment});
+  const AssignmentDetailScreen({
+    super.key,
+    required this.assignment,
+    this.initialPickedFile,
+  });
 
   @override
   State<AssignmentDetailScreen> createState() => _AssignmentDetailScreenState();
@@ -25,6 +31,13 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
   PlatformFile? _pickedFile;
   bool _honorCodeChecked = false;
   bool _submitting = false;
+  bool _scanning = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pickedFile = widget.initialPickedFile;
+  }
 
   Future<void> _downloadAndOpen(AssignmentFile f) async {
     AppHaptics.selection();
@@ -47,6 +60,34 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
     final res = await FilePicker.platform.pickFiles();
     if (res != null && res.files.single.path != null && mounted) {
       setState(() => _pickedFile = res.files.single);
+    }
+  }
+
+  Future<void> _scanDocument(Assignment a) async {
+    if (_scanning || _submitting) return;
+    final s = context.read<AppState>().s;
+    AppHaptics.medium();
+    setState(() => _scanning = true);
+    try {
+      final doc = await DocumentScannerService.instance.scanDocument(
+        suggestedName: a.name,
+      );
+      if (!mounted || doc == null) return;
+      AppHaptics.heavy();
+      setState(() {
+        _pickedFile = PlatformFile(
+          name: doc.name,
+          path: doc.path,
+          size: doc.sizeBytes,
+        );
+      });
+      showQuickToast(context, s.docScannerAttachedToast);
+    } on DocumentScannerException catch (e) {
+      if (mounted) showQuickToast(context, e.message);
+    } catch (e) {
+      if (mounted) showQuickToast(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _scanning = false);
     }
   }
 
@@ -633,6 +674,41 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                                   ),
                                 ],
                               ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          key: const ValueKey('ad_scan_pdf_btn'),
+                          onPressed: (_submitting || _scanning)
+                              ? null
+                              : () => _scanDocument(a),
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          icon: _scanning
+                              ? SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: cs.onSecondaryContainer,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.document_scanner_rounded,
+                                  size: 18,
+                                ),
+                          label: Text(
+                            _scanning
+                                ? s.docScannerScanning
+                                : s.docScannerScanBtn,
+                            style: tt.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),

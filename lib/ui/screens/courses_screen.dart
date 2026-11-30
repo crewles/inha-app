@@ -10,6 +10,7 @@ import '../widgets/app_haptics.dart';
 import '../widgets/expressive_sheets.dart';
 import '../widgets/expressive_widgets.dart';
 import 'course_detail_screen.dart';
+import 'document_scanner_screen.dart';
 
 class CoursesScreen extends StatelessWidget {
   const CoursesScreen({super.key});
@@ -68,7 +69,23 @@ class CoursesScreen extends StatelessWidget {
         overline: s.portalHeader,
         actions: [
           CircleActionButton(
-            icon: Icons.sync_rounded,
+            key: const ValueKey('courses_doc_scanner_btn'),
+            icon: Icons.photo_camera_outlined,
+            tooltip: s.docScannerTitle,
+            backgroundColor: cs.primaryFixed,
+            iconColor: cs.onPrimaryFixed,
+            onPressed: () {
+              AppHaptics.selection();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const DocumentScannerScreen(),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+          CircleActionButton(
+            icon: Icons.refresh_rounded,
             tooltip: s.refresh,
             loading: app.isSyncing,
             onPressed: () => app.syncCourses(),
