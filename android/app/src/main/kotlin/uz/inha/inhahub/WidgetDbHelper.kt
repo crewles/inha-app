@@ -172,13 +172,35 @@ object WidgetDbHelper {
                         while (c.moveToNext()) {
                             val id = c.getString(0) ?: continue
                             if (hiddenIds.contains(id)) continue
-                            val status = (c.getString(5) ?: "").lowercase()
+                            val status = (c.getString(5) ?: "").trim().lowercase()
                             val grade = (c.getString(6) ?: "").trim()
+                            val isDraft = status.contains("draft") ||
+                                status.contains("черновик") ||
+                                status.contains("임시 저장") ||
+                                status.contains("초안")
+                            val isNegative = status.contains("not submitted") ||
+                                status.contains("no submission") ||
+                                status.contains("не сдано") ||
+                                status.contains("не отправлено") ||
+                                status.contains("нет ответа") ||
+                                status.contains("нет отправки") ||
+                                status.contains("미제출") ||
+                                status.contains("제출되지") ||
+                                status.contains("제출 없음") ||
+                                status.contains("제출안함")
                             val submitted = grade.isNotEmpty() ||
-                                status.contains("submitted") ||
-                                status.contains("сдано") ||
-                                status.contains("отправлено") ||
-                                status.contains("graded")
+                                (!isDraft && !isNegative && (
+                                    status.contains("submitted") ||
+                                    status.contains("сдано") ||
+                                    status.contains("отправлено") ||
+                                    status.contains("graded") ||
+                                    status.contains("оценено") ||
+                                    status.contains("제출 완료") ||
+                                    status.contains("제출완료") ||
+                                    status.contains("제출됨") ||
+                                    status.contains("채점 완료") ||
+                                    status.contains("채점완료")
+                                ))
                             if (submitted) continue
                             deadlines.add(
                                 WidgetDeadline(

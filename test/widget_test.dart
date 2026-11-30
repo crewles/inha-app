@@ -331,7 +331,7 @@ class FakeAppState extends AppState {
   Future<void> syncCourses({bool silent = false}) async {}
 
   @override
-  Future<void> syncAllAssignments() async {}
+  Future<void> syncAllAssignments({bool silent = false}) async {}
 
   @override
   Future<void> syncPrivateFiles({bool silent = false}) async {}
@@ -2431,5 +2431,351 @@ Here is your review:
     expect(app.settings.aiProvider, 'custom');
     expect(app.settings.aiCustomSupportsImages, isTrue);
     expect(app.settings.aiCustomSupportsPdf, isTrue);
+  });
+
+  test('Assignment.isSubmitted and isDraft handle EN, RU, and KO statuses accurately', () {
+    Assignment make(String status, {String? grade}) => Assignment(
+          id: '1::1',
+          courseId: '1',
+          courseName: 'Test',
+          name: 'HW',
+          due: '',
+          status: status,
+          grade: grade,
+        );
+
+    expect(make('Submitted for grading').isSubmitted, isTrue);
+    expect(make('Submitted (Graded)').isSubmitted, isTrue);
+    expect(make('Отправлено для оценивания').isSubmitted, isTrue);
+    expect(make('Сдано').isSubmitted, isTrue);
+    expect(make('Оценено').isSubmitted, isTrue);
+    expect(make('제출 완료').isSubmitted, isTrue);
+    expect(make('제출됨').isSubmitted, isTrue);
+    expect(make('채점 완료').isSubmitted, isTrue);
+
+    expect(make('No submission').isSubmitted, isFalse);
+    expect(make('Not submitted').isSubmitted, isFalse);
+    expect(make('Не сдано').isSubmitted, isFalse);
+    expect(make('Не отправлено').isSubmitted, isFalse);
+    expect(make('Нет ответа').isSubmitted, isFalse);
+    expect(make('미제출').isSubmitted, isFalse);
+
+    expect(make('Draft (not submitted)').isDraft, isTrue);
+    expect(make('Draft (not submitted)').isSubmitted, isFalse);
+    expect(make('Черновик (не отправлено)').isDraft, isTrue);
+    expect(make('Черновик (не отправлено)').isSubmitted, isFalse);
+    expect(make('임시 저장').isDraft, isTrue);
+    expect(make('임시 저장').isSubmitted, isFalse);
+
+    expect(make('No submission', grade: '10').isSubmitted, isTrue);
+    expect(make('No submission', grade: '10').isGradedOnly, isTrue);
+    expect(make('제출 완료', grade: '10').isGradedOnly, isFalse);
+  });
+
+  test('EclassService.parseSubmissionStatusResponse handles team, reopened, and graded formats', () {
+    final standard = EclassService.parseSubmissionStatusResponse({
+      'lastattempt': {
+        'submission': {
+          'status': 'submitted',
+          'plugins': [
+            {
+              'type': 'file',
+              'fileareas': [
+                {
+                  'files': [
+                    {
+                      'filename': 'hw3.pdf',
+                      'fileurl': 'https://eclass.inha.ac.kr/webservice/pluginfile.php/1/hw3.pdf',
+                      'filesize': 1234,
+                    }
+                  ],
+                }
+              ],
+            }
+          ],
+        },
+        'graded': false,
+      },
+    });
+    expect(standard.valid, isTrue);
+    expect(standard.status, 'Submitted for grading');
+    expect(standard.submittedFiles.length, 1);
+    expect(standard.submittedFiles.first.name, 'hw3.pdf');
+
+    final team = EclassService.parseSubmissionStatusResponse({
+      'lastattempt': {
+        'submission': {'status': 'new'},
+        'teamsubmission': {
+          'status': 'submitted',
+          'plugins': [
+            {
+              'type': 'file',
+              'fileareas': [
+                {
+                  'files': [
+                    {
+                      'filename': 'team_lab.zip',
+                      'fileurl': 'https://eclass.inha.ac.kr/webservice/pluginfile.php/2/team_lab.zip',
+                      'filesize': 2048,
+                    }
+                  ],
+                }
+              ],
+            }
+          ],
+        },
+        'graded': 0,
+      },
+    });
+    expect(team.valid, isTrue);
+    expect(team.status, 'Submitted for grading');
+    expect(team.submittedFiles.map((f) => f.name), ['team_lab.zip']);
+
+    final reopened = EclassService.parseSubmissionStatusResponse({
+      'lastattempt': {
+        'submission': {'status': 'new'},
+        'graded': false,
+      },
+      'previousattempts': [
+        {
+          'submission': {
+            'status': 'submitted',
+            'plugins': [
+              {
+                'type': 'file',
+                'fileareas': [
+                  {
+                    'files': [
+                      {
+                        'filename': 'attempt1.pdf',
+                        'fileurl': 'https://eclass.inha.ac.kr/webservice/pluginfile.php/3/attempt1.pdf',
+                        'filesize': 500,
+                      }
+                    ],
+                  }
+                ],
+              }
+            ],
+          },
+          'feedback': {
+            'grade': {'grade': '8.50000'},
+          },
+        }
+      ],
+    });
+    expect(reopened.valid, isTrue);
+    expect(reopened.status, 'Submitted (Graded)');
+    expect(reopened.grade, '8.5');
+    expect(reopened.submittedFiles.first.name, 'attempt1.pdf');
+
+    final ungradedSentinel = EclassService.parseSubmissionStatusResponse({
+      'lastattempt': {
+        'submission': {'status': 'submitted'},
+        'graded': false,
+      },
+      'feedback': {
+        'grade': {'grade': '-1.00000'},
+      },
+    });
+    expect(ungradedSentinel.valid, isTrue);
+    expect(ungradedSentinel.status, 'Submitted for grading');
+    expect(ungradedSentinel.grade, isNull);
+
+    final gradedByStatus = EclassService.parseSubmissionStatusResponse({
+      'lastattempt': {
+        'submission': {'status': 'submitted'},
+        'gradingstatus': 'graded',
+      },
+      'feedback': {
+        'grade': {'grade': '10.00000'},
+      },
+    });
+    expect(gradedByStatus.valid, isTrue);
+    expect(gradedByStatus.status, 'Submitted (Graded)');
+    expect(gradedByStatus.grade, '10');
+
+    final invalid = EclassService.parseSubmissionStatusResponse({
+      'warnings': [
+        {'warningcode': 'error'}
+      ],
+    });
+    expect(invalid.valid, isFalse);
+  });
+
+  test('EclassService.getAssignmentsViaApi retries transient failures, falls back to HTML, and preserves cached status', () async {
+    int statusCallCount11 = 0;
+    int statusCallCount12 = 0;
+    int statusCallCount13 = 0;
+
+    final dio = Dio()
+      ..httpClientAdapter = _FakeHttpAdapter((options) async {
+        final uri = options.uri.toString();
+        if (uri.contains('webservice/rest/server.php')) {
+          final data = options.data as Map;
+          final fn = data['wsfunction']?.toString();
+          if (fn == 'mod_assign_get_assignments') {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'courses': [
+                  {
+                    'id': 42,
+                    'fullname': 'Application Programming in Java',
+                    'assignments': [
+                      {
+                        'id': 11,
+                        'cmid': 110,
+                        'name': 'Lab09',
+                        'duedate': 1794800000,
+                        'grade': 10,
+                      },
+                      {
+                        'id': 12,
+                        'cmid': 120,
+                        'name': 'Lab10',
+                        'duedate': 1794840000,
+                        'grade': 10,
+                      },
+                      {
+                        'id': 13,
+                        'cmid': 130,
+                        'name': 'Homework#3',
+                        'duedate': 1795040000,
+                        'grade': 5,
+                      },
+                    ],
+                  }
+                ],
+              }),
+              200,
+              headers: {
+                Headers.contentTypeHeader: [Headers.jsonContentType],
+              },
+            );
+          }
+
+          if (fn == 'mod_assign_get_submission_status') {
+            final aid = int.parse(data['assignid'].toString());
+            if (aid == 11) {
+              statusCallCount11++;
+              if (statusCallCount11 == 1) {
+                throw DioException(
+                  requestOptions: options,
+                  type: DioExceptionType.connectionError,
+                  message: 'Transient failure',
+                );
+              }
+              return ResponseBody.fromString(
+                jsonEncode({
+                  'lastattempt': {
+                    'submission': {'status': 'submitted'},
+                    'graded': false,
+                  },
+                }),
+                200,
+                headers: {
+                  Headers.contentTypeHeader: [Headers.jsonContentType],
+                },
+              );
+            }
+            if (aid == 12) {
+              statusCallCount12++;
+              throw DioException(
+                requestOptions: options,
+                type: DioExceptionType.connectionError,
+                message: 'Persistent failure',
+              );
+            }
+            if (aid == 13) {
+              statusCallCount13++;
+              throw DioException(
+                requestOptions: options,
+                type: DioExceptionType.connectionError,
+                message: 'Persistent failure',
+              );
+            }
+          }
+        }
+
+        if (uri.contains('/mod/assign/index.php?id=42')) {
+          return ResponseBody.fromString(
+            '''
+            <html><body>
+              <table class="generaltable">
+                <tbody>
+                  <tr>
+                    <td>Week 10</td>
+                    <td><a href="view.php?id=120">Lab10</a></td>
+                    <td>16.11.2026 15:00</td>
+                    <td>제출 완료</td>
+                    <td>9.50</td>
+                  </tr>
+                </tbody>
+              </table>
+            </body></html>
+            ''',
+            200,
+            headers: {
+              Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+            },
+          );
+        }
+
+        return ResponseBody.fromString('ok', 200);
+      });
+
+    final service = EclassService(dio: dio);
+    service.restoreCredentials(const UserCredentials(
+      studentId: '12230001',
+      eclassPassword: 'pw',
+      eclassToken: 'tok123',
+    ));
+
+    const cachedHomework3 = Assignment(
+      id: '42::13',
+      assignId: 13,
+      courseId: '42',
+      courseName: 'Application Programming in Java',
+      name: 'Homework#3',
+      due: '18.11.2026 23:55',
+      status: 'Submitted for grading',
+      grade: '5',
+      gradeMax: '5',
+      feedbackComment: 'Great work',
+      submittedFiles: [
+        AssignmentFile(
+          name: 'hw3_sol.pdf',
+          link: 'https://eclass.inha.ac.kr/hw3_sol.pdf',
+          size: 4096,
+        ),
+      ],
+    );
+
+    final assigns = await service.getAssignmentsViaApi(
+      courseIds: ['42'],
+      cachedById: {'42::13': cachedHomework3},
+    );
+
+    expect(statusCallCount11, 2);
+    expect(statusCallCount12, 2);
+    expect(statusCallCount13, 2);
+    expect(assigns.length, 3);
+
+    final lab09 = assigns.firstWhere((a) => a.assignId == 11);
+    final lab10 = assigns.firstWhere((a) => a.assignId == 12);
+    final hw3 = assigns.firstWhere((a) => a.assignId == 13);
+
+    expect(lab09.status, 'Submitted for grading');
+    expect(lab09.isSubmitted, isTrue);
+
+    expect(lab10.status, 'Submitted (Graded)');
+    expect(lab10.grade, '9.50');
+    expect(lab10.isSubmitted, isTrue);
+
+    expect(hw3.status, 'Submitted for grading');
+    expect(hw3.grade, '5');
+    expect(hw3.feedbackComment, 'Great work');
+    expect(hw3.submittedFiles.first.name, 'hw3_sol.pdf');
+    expect(hw3.isSubmitted, isTrue);
+    expect(service.lastAssignmentsStatusFailures, 1);
   });
 }

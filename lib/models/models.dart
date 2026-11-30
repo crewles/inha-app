@@ -143,18 +143,42 @@ class Assignment {
 
   bool get isDraft {
     final s = status.toLowerCase();
-    return s.contains('draft') || s.contains('черновик');
+    return s.contains('draft') ||
+        s.contains('черновик') ||
+        s.contains('임시 저장') ||
+        s.contains('초안');
   }
 
   bool get isSubmitted {
     if (hasGrade) return true;
     if (isDraft) return false;
-    final s = status.toLowerCase();
-    if (s.contains('not submitted') || s.contains('не сдано')) return false;
+    final s = status.trim().toLowerCase();
+    if (s.isEmpty) return false;
+    const negativePatterns = [
+      'not submitted',
+      'no submission',
+      'не сдано',
+      'не отправлено',
+      'нет ответа',
+      'нет отправки',
+      '미제출',
+      '제출되지',
+      '제출 없음',
+      '제출안함',
+    ];
+    for (final neg in negativePatterns) {
+      if (s.contains(neg)) return false;
+    }
     return s.contains('submitted') ||
         s.contains('сдано') ||
         s.contains('отправлено') ||
-        s.contains('graded');
+        s.contains('graded') ||
+        s.contains('оценено') ||
+        s.contains('제출 완료') ||
+        s.contains('제출완료') ||
+        s.contains('제출됨') ||
+        s.contains('채점 완료') ||
+        s.contains('채점완료');
   }
 
   bool get isGradedOnly {
@@ -162,7 +186,10 @@ class Assignment {
     final s = status.toLowerCase();
     return !s.contains('submitted') &&
         !s.contains('сдано') &&
-        !s.contains('отправлено');
+        !s.contains('отправлено') &&
+        !s.contains('제출 완료') &&
+        !s.contains('제출완료') &&
+        !s.contains('제출됨');
   }
 
   static List<Assignment> sortForDisplay(

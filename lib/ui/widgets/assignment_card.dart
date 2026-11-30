@@ -35,14 +35,18 @@ class AssignmentCard extends StatelessWidget {
 
   String _localizedStatus(Assignment a, dynamic s) {
     final lower = a.status.trim().toLowerCase();
+    if (a.isDraft) return s.draftStatus;
     if (lower.isEmpty ||
         lower == 'no submission' ||
+        lower == 'not submitted' ||
         lower == 'нет ответа' ||
-        lower == 'нет отправки') {
+        lower == 'нет отправки' ||
+        lower == 'не сдано' ||
+        lower == 'не отправлено' ||
+        lower == '미제출' ||
+        lower.contains('제출되지') ||
+        lower.contains('제출 없음')) {
       return s.noSubmissionYet;
-    }
-    if (lower.contains('draft') || lower.contains('черновик')) {
-      return s.draftStatus;
     }
     if (a.isGradedOnly) return s.gradedLabel;
     if (a.isSubmitted) return s.submitted;

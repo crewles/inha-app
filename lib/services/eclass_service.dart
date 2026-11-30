@@ -11,7 +11,17 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/models.dart';
+import 'app_logger.dart';
 import 'http_redirects.dart';
+
+typedef ParsedSubmissionStatus = ({
+  bool valid,
+  String status,
+  String? grade,
+  String? gradeMax,
+  List<AssignmentFile> submittedFiles,
+  String feedbackComment,
+});
 
 class EclassException implements Exception {
   final String message;
@@ -52,20 +62,25 @@ class EclassService {
   int? _userId;
   bool _loggedIn = false;
   final List<String> _currentCourseRawHints = [];
+  int lastAssignmentsStatusFailures = 0;
 
-  EclassService() {
+  EclassService({Dio? dio}) {
     _cookieJar = CookieJar();
-    _dio = Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 30),
-        followRedirects: true,
-        maxRedirects: 8,
-        headers: {'User-Agent': _userAgent},
-        validateStatus: (status) => status != null && status < 500,
-      ),
-    );
-    _dio.interceptors.add(CookieManager(_cookieJar));
+    if (dio != null) {
+      _dio = dio;
+    } else {
+      _dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 30),
+          followRedirects: true,
+          maxRedirects: 8,
+          headers: {'User-Agent': _userAgent},
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      _dio.interceptors.add(CookieManager(_cookieJar));
+    }
   }
 
   String? get apiToken => _apiToken;
@@ -262,7 +277,12 @@ class EclassService {
         data: payload,
         options: Options(contentType: Headers.formUrlEncodedContentType),
       );
-      final data = r.data;
+      dynamic data = r.data;
+      if (data is String && data.trim().isNotEmpty) {
+        try {
+          data = jsonDecode(data);
+        } catch (_) {}
+      }
       if (data is Map && data['exception'] != null) {
         if (data['errorcode'] == 'invalidtoken' && attempt == 0) {
           _apiToken = null;
@@ -1246,7 +1266,7 @@ class EclassService {
 
   // ── Assignments (Fast JSON API + Status + HTML fallback) ────
 
-  String _htmlToPlainText(String rawHtml) {
+  static String _htmlToPlainTextStatic(String rawHtml) {
     if (rawHtml.trim().isEmpty) return '';
     final normalized = rawHtml
         .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
@@ -1260,13 +1280,337 @@ class EclassService {
         .trim();
   }
 
+  String _htmlToPlainText(String rawHtml) => _htmlToPlainTextStatic(rawHtml);
+
+  static String _trimZerosStatic(String s) {
+    if (!s.contains('.')) return s;
+    return s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  }
+
+  static void _collectSubmissionFiles(
+    dynamic submissionMap,
+    List<AssignmentFile> out,
+    Set<String> seenKeys,
+  ) {
+    if (submissionMap is! Map) return;
+    for (final pl in (submissionMap['plugins'] as List?) ?? []) {
+      if (pl is! Map || pl['type'] != 'file') continue;
+      for (final fa in (pl['fileareas'] as List?) ?? []) {
+        if (fa is! Map) continue;
+        for (final f in (fa['files'] as List?) ?? []) {
+          if (f is! Map) continue;
+          final furl = f['fileurl']?.toString() ?? '';
+          final fname = (f['filename'] ?? 'file').toString();
+          if (furl.isEmpty) continue;
+          final dedupeKey = '$furl::$fname';
+          if (!seenKeys.add(dedupeKey)) continue;
+          out.add(AssignmentFile(
+            name: fname,
+            link: furl,
+            size: int.tryParse(f['filesize']?.toString() ?? '') ?? 0,
+          ));
+        }
+      }
+    }
+  }
+
+  static String _pickBestSubStatus(String? a, String? b) {
+    final normA = a?.trim().toLowerCase() ?? '';
+    final normB = b?.trim().toLowerCase() ?? '';
+    if (normA == 'submitted' || normB == 'submitted') return 'submitted';
+    if (normA == 'draft' || normB == 'draft') return 'draft';
+    if (normA.isNotEmpty) return normA;
+    return normB;
+  }
+
+  static ({String? grade, String? gradeMax, String feedbackComment})
+      _parseFeedbackBlock(dynamic fb) {
+    String? grade;
+    String? gradeMax;
+    var feedbackComment = '';
+    if (fb is! Map) {
+      return (grade: null, gradeMax: null, feedbackComment: '');
+    }
+
+    if (fb['gradefordisplay'] != null) {
+      final rawGrade = html_parser
+          .parseFragment(fb['gradefordisplay'].toString())
+          .text
+          ?.replaceAll('\u00A0', ' ')
+          .trim();
+      if (rawGrade != null &&
+          rawGrade.isNotEmpty &&
+          rawGrade != '-' &&
+          rawGrade != '—') {
+        final m = RegExp(r'([\d.]+)\s*/\s*([\d.]+)').firstMatch(rawGrade);
+        if (m != null) {
+          grade = _trimZerosStatic(m.group(1)!);
+          gradeMax = _trimZerosStatic(m.group(2)!);
+        } else {
+          grade = rawGrade;
+        }
+      }
+    }
+
+    if (grade == null && fb['grade'] is Map) {
+      final gradeObj = fb['grade'] as Map;
+      final rawVal = gradeObj['grade']?.toString().trim() ?? '';
+      final parsedVal = double.tryParse(rawVal);
+      if (parsedVal != null && parsedVal >= 0) {
+        grade = _trimZerosStatic(rawVal);
+      }
+    }
+
+    for (final pl in (fb['plugins'] as List?) ?? []) {
+      if (pl is! Map || pl['type'] != 'comments') continue;
+      for (final ef in (pl['editorfields'] as List?) ?? []) {
+        if (ef is! Map) continue;
+        final parsed = _htmlToPlainTextStatic((ef['text'] ?? '').toString());
+        if (parsed.isNotEmpty) {
+          feedbackComment = feedbackComment.isEmpty
+              ? parsed
+              : '$feedbackComment\n$parsed';
+        }
+      }
+    }
+
+    return (
+      grade: grade,
+      gradeMax: gradeMax,
+      feedbackComment: feedbackComment,
+    );
+  }
+
+  @visibleForTesting
+  static ParsedSubmissionStatus parseSubmissionStatusResponse(dynamic st) {
+    if (st is! Map) {
+      return (
+        valid: false,
+        status: 'No submission',
+        grade: null,
+        gradeMax: null,
+        submittedFiles: const [],
+        feedbackComment: '',
+      );
+    }
+
+    final last = st['lastattempt'];
+    final fb = st['feedback'];
+    final prev = st['previousattempts'];
+    if (last is! Map &&
+        fb is! Map &&
+        (prev is! List || prev.isEmpty)) {
+      return (
+        valid: false,
+        status: 'No submission',
+        grade: null,
+        gradeMax: null,
+        submittedFiles: const [],
+        feedbackComment: '',
+      );
+    }
+
+    var subStatus = '';
+    var isGradedFlag = false;
+    final submittedFiles = <AssignmentFile>[];
+    final seenFileKeys = <String>{};
+
+    if (last is Map) {
+      final sub = last['submission'];
+      final teamSub = last['teamsubmission'];
+      subStatus = _pickBestSubStatus(
+        sub is Map ? sub['status']?.toString() : null,
+        teamSub is Map ? teamSub['status']?.toString() : null,
+      );
+      final gradedRaw = last['graded'];
+      final gradingStatus =
+          last['gradingstatus']?.toString().trim().toLowerCase() ?? '';
+      isGradedFlag = gradedRaw == true ||
+          gradedRaw == 1 ||
+          gradedRaw?.toString().trim().toLowerCase() == 'true' ||
+          gradingStatus == 'graded';
+
+      _collectSubmissionFiles(sub, submittedFiles, seenFileKeys);
+      _collectSubmissionFiles(teamSub, submittedFiles, seenFileKeys);
+    }
+
+    final parsedFb = _parseFeedbackBlock(fb);
+    var grade = parsedFb.grade;
+    var gradeMax = parsedFb.gradeMax;
+    var feedbackComment = parsedFb.feedbackComment;
+
+    if (subStatus != 'submitted' &&
+        subStatus != 'draft' &&
+        prev is List &&
+        prev.isNotEmpty) {
+      for (final attempt in prev.reversed) {
+        if (attempt is! Map) continue;
+        final prevSub = attempt['submission'];
+        final prevTeamSub = attempt['teamsubmission'];
+        final prevStatus = _pickBestSubStatus(
+          prevSub is Map ? prevSub['status']?.toString() : null,
+          prevTeamSub is Map ? prevTeamSub['status']?.toString() : null,
+        );
+        final prevFb = _parseFeedbackBlock(attempt['feedback']);
+        final prevGraded = attempt['graded'] == true ||
+            attempt['graded'] == 1 ||
+            attempt['gradingstatus']?.toString().trim().toLowerCase() ==
+                'graded' ||
+            prevFb.grade != null;
+
+        if (prevStatus == 'submitted' || prevGraded) {
+          if (prevStatus == 'submitted') {
+            subStatus = 'submitted';
+          }
+          if (prevGraded) {
+            isGradedFlag = true;
+          }
+          if (submittedFiles.isEmpty) {
+            _collectSubmissionFiles(prevSub, submittedFiles, seenFileKeys);
+            _collectSubmissionFiles(prevTeamSub, submittedFiles, seenFileKeys);
+          }
+          if (grade == null && prevFb.grade != null) {
+            grade = prevFb.grade;
+            gradeMax ??= prevFb.gradeMax;
+          }
+          if (feedbackComment.isEmpty && prevFb.feedbackComment.isNotEmpty) {
+            feedbackComment = prevFb.feedbackComment;
+          }
+          break;
+        }
+      }
+    }
+
+    final hasGrade = grade != null && grade.isNotEmpty;
+    String status;
+    if (subStatus == 'submitted') {
+      status = (isGradedFlag || hasGrade)
+          ? 'Submitted (Graded)'
+          : 'Submitted for grading';
+    } else if (subStatus == 'draft') {
+      status = 'Draft (not submitted)';
+    } else if (isGradedFlag || hasGrade) {
+      status = 'Graded';
+    } else if (submittedFiles.isNotEmpty && subStatus != 'new') {
+      status = 'Submitted for grading';
+    } else {
+      status = 'No submission';
+    }
+
+    return (
+      valid: true,
+      status: status,
+      grade: grade,
+      gradeMax: gradeMax,
+      submittedFiles: submittedFiles,
+      feedbackComment: feedbackComment,
+    );
+  }
+
+  @visibleForTesting
+  static String normalizeHtmlSubmissionStatus(String raw) {
+    final cleaned = raw.replaceAll('\u00A0', ' ').trim();
+    if (cleaned.isEmpty) return 'No submission';
+    final lower = cleaned.toLowerCase();
+
+    if (lower.contains('draft') ||
+        lower.contains('черновик') ||
+        lower.contains('임시 저장') ||
+        lower.contains('초안')) {
+      return 'Draft (not submitted)';
+    }
+    const negativePatterns = [
+      'not submitted',
+      'no submission',
+      'не сдано',
+      'не отправлено',
+      'нет ответа',
+      'нет отправки',
+      '미제출',
+      '제출되지',
+      '제출 없음',
+      '제출안함',
+    ];
+    for (final neg in negativePatterns) {
+      if (lower.contains(neg)) return 'No submission';
+    }
+    final isSubmittedText = lower.contains('submitted') ||
+        lower.contains('сдано') ||
+        lower.contains('отправлено') ||
+        lower.contains('제출 완료') ||
+        lower.contains('제출완료') ||
+        lower.contains('제출됨');
+    final isGradedText = lower.contains('graded') ||
+        lower.contains('оценено') ||
+        lower.contains('채점 완료') ||
+        lower.contains('채점완료');
+    if (isSubmittedText && isGradedText) return 'Submitted (Graded)';
+    if (isSubmittedText) return 'Submitted for grading';
+    if (isGradedText) return 'Graded';
+    return cleaned;
+  }
+
+  @visibleForTesting
+  static Map<String, ({String status, String? grade, String? gradeMax})>
+      parseAssignmentsIndexHtml(String html) {
+    final doc = html_parser.parse(html);
+    final table = doc.querySelector('table.generaltable');
+    final tbody = table?.querySelector('tbody');
+    if (tbody == null) return const {};
+
+    final out = <String, ({String status, String? grade, String? gradeMax})>{};
+    for (final row in tbody.querySelectorAll('tr')) {
+      final cells = row.querySelectorAll('td');
+      if (cells.length < 4) continue;
+      final aTag = cells[1].querySelector('a');
+      final name =
+          cells[1].text.replaceAll('\u00A0', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (name.isEmpty) continue;
+
+      final href = aTag?.attributes['href'] ?? '';
+      final cmid = _extractCmidFromUrl(href);
+      var status = normalizeHtmlSubmissionStatus(cells[3].text);
+
+      String? grade;
+      String? gradeMax;
+      if (cells.length >= 5) {
+        final rawGrade = cells[4].text.replaceAll('\u00A0', ' ').trim();
+        if (rawGrade.isNotEmpty && rawGrade != '-' && rawGrade != '—') {
+          final m = RegExp(r'([\d.]+)\s*/\s*([\d.]+)').firstMatch(rawGrade);
+          if (m != null) {
+            grade = _trimZerosStatic(m.group(1)!);
+            gradeMax = _trimZerosStatic(m.group(2)!);
+          } else {
+            grade = rawGrade;
+          }
+        }
+      }
+      if (grade != null && grade.isNotEmpty) {
+        if (status == 'Submitted for grading') {
+          status = 'Submitted (Graded)';
+        } else if (status == 'No submission') {
+          status = 'Graded';
+        }
+      }
+
+      final entry = (status: status, grade: grade, gradeMax: gradeMax);
+      if (cmid != null && cmid.isNotEmpty) {
+        out['cmid:$cmid'] = entry;
+      }
+      out['name:${name.toLowerCase()}'] = entry;
+    }
+    return out;
+  }
+
   /// Fetches ALL assignments for the given courseIds (or all enrolled courses if empty)
   /// in a single Moodle API call, then enriches submission status, files, intro & grade.
   Future<List<Assignment>> getAssignmentsViaApi({
     List<String>? courseIds,
     Map<String, String>? courseNamesById,
     bool fetchStatus = true,
+    Map<String, Assignment>? cachedById,
   }) async {
+    lastAssignmentsStatusFailures = 0;
     final params = <String, dynamic>{};
     if (courseIds != null && courseIds.isNotEmpty) {
       for (int i = 0; i < courseIds.length; i++) {
@@ -1276,9 +1620,23 @@ class EclassService {
 
     final res = await callWebService('mod_assign_get_assignments', params);
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final out = <Assignment>[];
 
-    if (res is! Map || res['courses'] is! List) return out;
+    if (res is! Map || res['courses'] is! List) return <Assignment>[];
+
+    final rawItems = <({
+      String id,
+      int assignId,
+      String? cmid,
+      String courseId,
+      String courseName,
+      String name,
+      String due,
+      int dueTimestamp,
+      int cutoffTimestamp,
+      String intro,
+      String? maxPoints,
+      List<AssignmentFile> attachments,
+    })>[];
 
     for (final c in res['courses'] as List) {
       final cid = c['id'].toString();
@@ -1313,122 +1671,167 @@ class EclassService {
           }
         }
 
-        String status = 'No submission';
-        String? grade;
-        String? gradeMax;
-        final submittedFiles = <AssignmentFile>[];
-        var feedbackComment = '';
-        var isGradedFlag = false;
-
-        if (fetchStatus && assignId > 0) {
-          try {
-            final st = await callWebService(
-              'mod_assign_get_submission_status',
-              {'assignid': assignId},
-            );
-            if (st is Map) {
-              final last = st['lastattempt'];
-              if (last is Map) {
-                final sub = last['submission'];
-                final subStatus = sub is Map ? sub['status']?.toString() : null;
-                isGradedFlag = last['graded'] == true;
-                if (subStatus == 'submitted') {
-                  status = isGradedFlag
-                      ? 'Submitted (Graded)'
-                      : 'Submitted for grading';
-                } else if (subStatus == 'draft') {
-                  status = 'Draft (not submitted)';
-                } else {
-                  status = isGradedFlag ? 'Graded' : 'No submission';
-                }
-
-                if (sub is Map) {
-                  for (final pl in (sub['plugins'] as List?) ?? []) {
-                    if (pl is! Map || pl['type'] != 'file') continue;
-                    for (final fa in (pl['fileareas'] as List?) ?? []) {
-                      if (fa is! Map) continue;
-                      for (final f in (fa['files'] as List?) ?? []) {
-                        if (f is! Map) continue;
-                        final furl = f['fileurl']?.toString() ?? '';
-                        if (furl.isNotEmpty) {
-                          submittedFiles.add(AssignmentFile(
-                            name: (f['filename'] ?? 'file').toString(),
-                            link: furl,
-                            size: (f['filesize'] as int?) ?? 0,
-                          ));
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-              final fb = st['feedback'];
-              if (fb is Map) {
-                if (fb['gradefordisplay'] != null) {
-                  final rawGrade = html_parser
-                      .parseFragment(fb['gradefordisplay'].toString())
-                      .text
-                      ?.replaceAll('\u00A0', ' ')
-                      .trim();
-                  if (rawGrade != null &&
-                      rawGrade.isNotEmpty &&
-                      rawGrade != '-') {
-                    final m =
-                        RegExp(r'([\d.]+)\s*/\s*([\d.]+)').firstMatch(rawGrade);
-                    if (m != null) {
-                      grade = _trimZeros(m.group(1)!);
-                      gradeMax = _trimZeros(m.group(2)!);
-                    } else {
-                      grade = rawGrade;
-                    }
-                  }
-                }
-                for (final pl in (fb['plugins'] as List?) ?? []) {
-                  if (pl is! Map || pl['type'] != 'comments') continue;
-                  for (final ef in (pl['editorfields'] as List?) ?? []) {
-                    if (ef is! Map) continue;
-                    final parsed =
-                        _htmlToPlainText((ef['text'] ?? '').toString());
-                    if (parsed.isNotEmpty) {
-                      feedbackComment = feedbackComment.isEmpty
-                          ? parsed
-                          : '$feedbackComment\n$parsed';
-                    }
-                  }
-                }
-              }
-              if (grade != null && grade.isNotEmpty) {
-                if (status == 'Submitted for grading') {
-                  status = 'Submitted (Graded)';
-                } else if (status == 'No submission') {
-                  status = 'Graded';
-                }
-              }
-            }
-          } catch (_) {}
-        }
-
-        out.add(Assignment(
+        rawItems.add((
           id: '$cid::$assignId',
           assignId: assignId,
+          cmid: cmid,
           courseId: cid,
           courseName: rawCName,
           name: name,
           due: dueStr,
           dueTimestamp: dueTs,
-          status: status,
-          grade: grade,
-          gradeMax: gradeMax,
-          url: cmid != null ? '$baseUrl/mod/assign/view.php?id=$cmid' : null,
-          files: attachments,
+          cutoffTimestamp: cutoffTs,
           intro: intro,
           maxPoints: maxPoints,
-          cutoffTimestamp: cutoffTs,
-          submittedFiles: submittedFiles,
-          feedbackComment: feedbackComment,
-          updatedAt: nowMs,
+          attachments: attachments,
         ));
       }
+    }
+
+    final parsedByIdx = List<ParsedSubmissionStatus?>.filled(
+      rawItems.length,
+      null,
+    );
+    final failedIndices = <int>[];
+    Object? firstStatusError;
+
+    if (fetchStatus && rawItems.isNotEmpty) {
+      var cursor = 0;
+      final workerCount = rawItems.length < 4 ? rawItems.length : 4;
+
+      Future<void> runWorker() async {
+        while (true) {
+          final idx = cursor++;
+          if (idx >= rawItems.length) return;
+          final item = rawItems[idx];
+          if (item.assignId <= 0) continue;
+
+          ParsedSubmissionStatus? parsed;
+          for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+              final st = await callWebService(
+                'mod_assign_get_submission_status',
+                {'assignid': item.assignId},
+              );
+              final candidate = parseSubmissionStatusResponse(st);
+              if (candidate.valid) {
+                parsed = candidate;
+                break;
+              }
+              firstStatusError ??=
+                  'Invalid submission status payload for assignId=${item.assignId}';
+            } catch (e) {
+              firstStatusError ??= e;
+            }
+            if (attempt == 0) {
+              await Future<void>.delayed(const Duration(milliseconds: 180));
+            }
+          }
+
+          if (parsed != null) {
+            parsedByIdx[idx] = parsed;
+          } else {
+            failedIndices.add(idx);
+          }
+        }
+      }
+
+      await Future.wait(List.generate(workerCount, (_) => runWorker()));
+    }
+
+    // HTML fallback per course when one or more WS status calls failed.
+    final htmlIndexByCourse =
+        <String, Map<String, ({String status, String? grade, String? gradeMax})>>{};
+    if (failedIndices.isNotEmpty) {
+      final failedCourseIds = {
+        for (final idx in failedIndices) rawItems[idx].courseId,
+      };
+      AppLogger.instance.warn(
+        'ECLASS',
+        'Submission status API failed for ${failedIndices.length}/${rawItems.length} assignments across ${failedCourseIds.length} course(s): $firstStatusError',
+      );
+      for (final cid in failedCourseIds) {
+        try {
+          final resp = await _getAuthedHtml(
+            '$baseUrl/mod/assign/index.php?id=$cid',
+          );
+          if (!_isLoginPage(resp.finalUri, resp.data ?? '')) {
+            htmlIndexByCourse[cid] =
+                parseAssignmentsIndexHtml(resp.data ?? '');
+          }
+        } catch (_) {}
+      }
+    }
+
+    var unresolvedCount = 0;
+    final out = <Assignment>[];
+    for (int i = 0; i < rawItems.length; i++) {
+      final item = rawItems[i];
+      var parsed = parsedByIdx[i];
+      String status = parsed?.status ?? 'No submission';
+      String? grade = parsed?.grade;
+      String? gradeMax = parsed?.gradeMax;
+      List<AssignmentFile> submittedFiles =
+          parsed?.submittedFiles ?? const <AssignmentFile>[];
+      String feedbackComment = parsed?.feedbackComment ?? '';
+
+      if (fetchStatus && item.assignId > 0 && parsed == null) {
+        final htmlMap = htmlIndexByCourse[item.courseId];
+        final htmlMatch = htmlMap == null
+            ? null
+            : ((item.cmid != null ? htmlMap['cmid:${item.cmid}'] : null) ??
+                htmlMap['name:${item.name.toLowerCase()}']);
+        final cached = cachedById?[item.id];
+        if (htmlMatch != null) {
+          status = htmlMatch.status;
+          grade = htmlMatch.grade ?? cached?.grade;
+          gradeMax = htmlMatch.gradeMax ?? cached?.gradeMax;
+          if (cached != null) {
+            submittedFiles = cached.submittedFiles;
+            feedbackComment = cached.feedbackComment;
+          }
+        } else {
+          unresolvedCount++;
+          if (cached != null) {
+            status = cached.status;
+            grade = cached.grade;
+            gradeMax = cached.gradeMax;
+            submittedFiles = cached.submittedFiles;
+            feedbackComment = cached.feedbackComment;
+          }
+        }
+      }
+
+      out.add(Assignment(
+        id: item.id,
+        assignId: item.assignId,
+        courseId: item.courseId,
+        courseName: item.courseName,
+        name: item.name,
+        due: item.due,
+        dueTimestamp: item.dueTimestamp,
+        status: status,
+        grade: grade,
+        gradeMax: gradeMax,
+        url: item.cmid != null
+            ? '$baseUrl/mod/assign/view.php?id=${item.cmid}'
+            : null,
+        files: item.attachments,
+        intro: item.intro,
+        maxPoints: item.maxPoints,
+        cutoffTimestamp: item.cutoffTimestamp,
+        submittedFiles: submittedFiles,
+        feedbackComment: feedbackComment,
+        updatedAt: nowMs,
+      ));
+    }
+
+    lastAssignmentsStatusFailures = unresolvedCount;
+    if (unresolvedCount > 0) {
+      AppLogger.instance.warn(
+        'ECLASS',
+        'Preserved cached status for $unresolvedCount assignment(s) after API & HTML fallback failure',
+      );
     }
 
     return out;
@@ -1436,15 +1839,21 @@ class EclassService {
 
   Future<List<Assignment>> getAssignments(
     String courseId,
-    String courseName,
-  ) async {
+    String courseName, {
+    Map<String, Assignment>? cachedById,
+  }) async {
     try {
       return await getAssignmentsViaApi(
         courseIds: [courseId],
         courseNamesById: {courseId: courseName},
         fetchStatus: true,
+        cachedById: cachedById,
       );
-    } catch (_) {
+    } catch (e) {
+      AppLogger.instance.warn(
+        'ECLASS',
+        'getAssignmentsViaApi failed for course $courseId, using HTML fallback: $e',
+      );
       return _getAssignmentsHtmlFallback(courseId, courseName);
     }
   }
@@ -1465,17 +1874,36 @@ class EclassService {
     final results = <Assignment>[];
     for (final row in tbody.querySelectorAll('tr')) {
       final cells = row.querySelectorAll('td');
-      if (cells.length < 5) continue;
+      if (cells.length < 4) continue;
       final aTag = cells[1].querySelector('a');
-      final name = cells[1].text.trim();
+      final name = cells[1].text.replaceAll('\u00A0', ' ').trim();
       if (name.isEmpty) continue;
+
+      final status = normalizeHtmlSubmissionStatus(cells[3].text);
+      String? grade;
+      String? gradeMax;
+      if (cells.length >= 5) {
+        final rawGrade = cells[4].text.replaceAll('\u00A0', ' ').trim();
+        if (rawGrade.isNotEmpty && rawGrade != '-' && rawGrade != '—') {
+          final m = RegExp(r'([\d.]+)\s*/\s*([\d.]+)').firstMatch(rawGrade);
+          if (m != null) {
+            grade = _trimZerosStatic(m.group(1)!);
+            gradeMax = _trimZerosStatic(m.group(2)!);
+          } else {
+            grade = rawGrade;
+          }
+        }
+      }
+
       results.add(Assignment(
         id: '$courseId::$name',
         courseId: courseId,
         courseName: courseName,
         name: name,
-        due: cells[2].text.trim(),
-        status: cells[3].text.trim(),
+        due: cells[2].text.replaceAll('\u00A0', ' ').trim(),
+        status: status,
+        grade: grade,
+        gradeMax: gradeMax,
         url: aTag?.attributes['href'],
         updatedAt: now,
       ));

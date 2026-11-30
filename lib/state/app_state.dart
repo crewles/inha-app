@@ -61,6 +61,8 @@ class AppState extends ChangeNotifier {
   bool hasCustomAvatar = false;
   List<String> _groupHints = [];
   bool _autoDetectInFlight = false;
+  bool _assignmentsSyncInFlight = false;
+  bool _assignmentsSyncedThisSession = false;
 
   S get s => S(settings.language);
   bool get isLoggedIn => credentials != null;
@@ -93,6 +95,12 @@ class AppState extends ChangeNotifier {
       _pendingTimetableDay = timetableDay.clamp(0, 4);
     }
     notifyListeners();
+    if (activeTabIndex == 1 &&
+        isLoggedIn &&
+        !_assignmentsSyncedThisSession &&
+        !_assignmentsSyncInFlight) {
+      syncAllAssignments(silent: true);
+    }
   }
 
   int? consumePendingTimetableDay() {
@@ -243,7 +251,13 @@ class AppState extends ChangeNotifier {
     await UpdateService.refreshHomeWidgets();
 
     if (isLoggedIn) {
-      syncCourses(silent: true);
+      syncCourses(silent: true).then((_) {
+        if (isLoggedIn &&
+            !_assignmentsSyncedThisSession &&
+            !_assignmentsSyncInFlight) {
+          syncAllAssignments(silent: true);
+        }
+      });
       if (insData == null) {
         syncIns(silent: true);
       }
@@ -450,6 +464,7 @@ class AppState extends ChangeNotifier {
     profileAvatarPath = null;
     hasCustomAvatar = false;
     _groupHints = [];
+    _assignmentsSyncedThisSession = false;
     courses = [];
     allAssignments = [];
     eclassPrivateFiles = [];
@@ -517,6 +532,7 @@ class AppState extends ChangeNotifier {
     if (!isLoggedIn) return;
     try {
       final oldAssigns = await _db.getAssignments(courseId: course.id);
+      final cachedAssignMap = {for (final a in oldAssigns) a.id: a};
       final oldIds = oldAssigns.map((a) => a.id).toSet();
       final oldGrades = await _db.getGrades(course.id);
       final oldGradeMap = {
@@ -525,7 +541,11 @@ class AppState extends ChangeNotifier {
       };
 
       final results = await Future.wait([
-        eclass.getAssignments(course.id, course.name),
+        eclass.getAssignments(
+          course.id,
+          course.name,
+          cachedById: cachedAssignMap,
+        ),
         eclass.getGrades(course.id, overviewGrade: course.overviewGrade),
         eclass.getAttendance(course.id),
         eclass.getCourseFiles(course.id),
@@ -594,18 +614,24 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       lastError = e.toString();
+      AppLogger.instance.error('ECLASS', 'syncCourseDetails failed', e);
       notifyListeners();
     }
   }
 
-  Future<void> syncAllAssignments() async {
-    if (!isLoggedIn) return;
-    isSyncing = true;
-    notifyListeners();
+  Future<void> syncAllAssignments({bool silent = false}) async {
+    if (!isLoggedIn || _assignmentsSyncInFlight) return;
+    _assignmentsSyncInFlight = true;
+    if (!silent) {
+      isSyncing = true;
+      notifyListeners();
+    }
+    var syncClean = false;
     try {
       if (courses.isEmpty) {
         await syncCourses(silent: true);
       }
+      final cachedById = {for (final a in allAssignments) a.id: a};
       final oldIds = allAssignments.map((a) => a.id).toSet();
       final targetCourses = visibleCourses;
       final ids = targetCourses.map((c) => c.id).toList();
@@ -617,6 +643,7 @@ class AppState extends ChangeNotifier {
           courseIds: ids.isNotEmpty ? ids : null,
           courseNamesById: nameMap,
           fetchStatus: true,
+          cachedById: cachedById,
         );
         if (assigns.isNotEmpty) {
           final byCourse = <String, List<Assignment>>{};
@@ -627,15 +654,36 @@ class AppState extends ChangeNotifier {
             await _db.saveCourseAssignments(entry.key, entry.value);
           }
         }
+        syncClean = eclass.lastAssignmentsStatusFailures == 0;
       } catch (e) {
         AppLogger.instance.error(
             'ECLASS', 'Batch assignments sync fell back to per-course', e);
+        var perCourseFailures = 0;
         for (final c in targetCourses) {
           try {
-            final assigns = await eclass.getAssignments(c.id, c.name);
+            final assigns = await eclass.getAssignments(
+              c.id,
+              c.name,
+              cachedById: cachedById,
+            );
             await _db.saveCourseAssignments(c.id, assigns);
-          } catch (_) {}
+            if (eclass.lastAssignmentsStatusFailures > 0) {
+              perCourseFailures++;
+            }
+          } catch (perCourseErr) {
+            perCourseFailures++;
+            AppLogger.instance.error(
+              'ECLASS',
+              'Per-course assignment sync failed for ${c.id}',
+              perCourseErr,
+            );
+          }
         }
+        syncClean = perCourseFailures == 0;
+      }
+
+      if (syncClean) {
+        _assignmentsSyncedThisSession = true;
       }
 
       allAssignments = await _db.getAssignments();
@@ -658,6 +706,7 @@ class AppState extends ChangeNotifier {
       await UpdateService.refreshHomeWidgets();
       syncPrivateFiles(silent: true);
     } finally {
+      _assignmentsSyncInFlight = false;
       isSyncing = false;
       notifyListeners();
     }
@@ -668,7 +717,13 @@ class AppState extends ChangeNotifier {
     isSyncing = true;
     notifyListeners();
     try {
-      final assigns = await eclass.getAssignments(courseId, courseName);
+      final oldAssigns = await _db.getAssignments(courseId: courseId);
+      final cachedById = {for (final a in oldAssigns) a.id: a};
+      final assigns = await eclass.getAssignments(
+        courseId,
+        courseName,
+        cachedById: cachedById,
+      );
       if (assigns.isNotEmpty) {
         await _db.saveCourseAssignments(courseId, assigns);
       }
@@ -678,6 +733,7 @@ class AppState extends ChangeNotifier {
       await UpdateService.refreshHomeWidgets();
     } catch (e) {
       lastError = e.toString();
+      AppLogger.instance.error('ECLASS', 'syncCourseAssignments failed', e);
     } finally {
       isSyncing = false;
       notifyListeners();
@@ -1019,6 +1075,7 @@ class AppState extends ChangeNotifier {
         await filesDir.delete(recursive: true);
       }
     } catch (_) {}
+    _assignmentsSyncedThisSession = false;
     courses = [];
     allAssignments = [];
     eclassPrivateFiles = [];
