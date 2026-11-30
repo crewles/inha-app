@@ -501,29 +501,36 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
     String label,
     bool supported,
   ) {
+    final fg = supported
+        ? cs.onSecondaryContainer
+        : cs.onSurfaceVariant.withValues(alpha: 0.7);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: supported
-            ? cs.secondaryContainer.withValues(alpha: 0.7)
-            : cs.surfaceContainerHighest.withValues(alpha: 0.6),
+            ? cs.secondaryContainer
+            : cs.surfaceContainerHigh.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(999),
+        border: supported
+            ? null
+            : Border.all(
+                color: cs.outlineVariant.withValues(alpha: 0.65),
+              ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            supported ? icon : Icons.block_rounded,
+            supported ? icon : Icons.close_rounded,
             size: 14,
-            color: supported ? cs.onSecondaryContainer : cs.onSurfaceVariant,
+            color: fg,
           ),
           const SizedBox(width: 5),
           Text(
             label,
             style: tt.labelSmall?.copyWith(
-              color: supported ? cs.onSecondaryContainer : cs.onSurfaceVariant,
+              color: fg,
               fontWeight: FontWeight.w600,
-              decoration: supported ? null : TextDecoration.lineThrough,
             ),
           ),
         ],
