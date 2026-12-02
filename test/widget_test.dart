@@ -34,6 +34,7 @@ import 'package:inhahub/ui/widgets/expressive_widgets.dart';
 
 class FakeAppState extends AppState {
   int downloadsBytes = 12 * 1024 * 1024;
+  int syncEverythingCalls = 0;
 
   FakeAppState({bool loggedIn = true, bool withIns = true}) {
     isInitializing = false;
@@ -341,6 +342,13 @@ class FakeAppState extends AppState {
 
   @override
   Future<void> syncTimetable({bool silent = false}) async {}
+
+  @override
+  Future<void> syncEverything() async {
+    syncEverythingCalls++;
+    isOffline = false;
+    notifyListeners();
+  }
 
   @override
   Future<void> autoDetectTimetableGroupIfNeeded({
@@ -2089,6 +2097,8 @@ Here is your review:
       250,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
     expect(tile, findsOneWidget);
     expect(find.text('Not configured'), findsOneWidget);
 
@@ -2393,6 +2403,8 @@ Here is your review:
       250,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
@@ -2777,5 +2789,209 @@ Here is your review:
     expect(hw3.submittedFiles.first.name, 'hw3_sol.pdf');
     expect(hw3.isSubmitted, isTrue);
     expect(service.lastAssignmentsStatusFailures, 1);
+  });
+
+  group('Accessibility (a11y) guidelines for 7 main screens', () {
+    Future<void> checkGuidelines(
+      WidgetTester tester,
+      AppState Function() buildState,
+      Widget Function() buildScreen, {
+      Future<void> Function()? cleanup,
+    }) async {
+      final handle = tester.ensureSemantics();
+      try {
+        for (final dark in [false, true]) {
+          final app = buildState();
+          await tester.pumpWidget(_wrap(app, buildScreen(), dark: dark));
+          await tester.pumpAndSettle();
+
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+        }
+
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final scaledApp = buildState();
+        await tester.pumpWidget(_wrap(scaledApp, buildScreen()));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      } finally {
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        handle.dispose();
+        if (cleanup != null) await cleanup();
+      }
+    }
+
+    testWidgets('HomeShell meets a11y guidelines (with crash banner & 2.0x text)',
+        (tester) async {
+      AppLogger.instance.persistToDisk = false;
+      await AppLogger.instance.clear();
+      await AppLogger.instance.recordCrash(Exception('Simulated a11y crash'));
+      await checkGuidelines(
+        tester,
+        () => FakeAppState(),
+        () => const HomeShell(),
+        cleanup: () => AppLogger.instance.clear(),
+      );
+    });
+
+    testWidgets('LoginScreen meets a11y guidelines (light, dark & 2.0x text)',
+        (tester) async {
+      await checkGuidelines(
+        tester,
+        () => FakeAppState(loggedIn: false),
+        () => const LoginScreen(),
+      );
+    });
+
+    testWidgets('CoursesScreen meets a11y guidelines (light, dark & 2.0x text)',
+        (tester) async {
+      await checkGuidelines(
+        tester,
+        () => FakeAppState(),
+        () => const CoursesScreen(),
+      );
+    });
+
+    testWidgets(
+        'AssignmentsScreen meets a11y guidelines (light, dark & 2.0x text)',
+        (tester) async {
+      await checkGuidelines(
+        tester,
+        () => FakeAppState(),
+        () => const AssignmentsScreen(),
+      );
+    });
+
+    testWidgets(
+        'TimetableScreen meets a11y guidelines (light, dark & 2.0x text)',
+        (tester) async {
+      await checkGuidelines(
+        tester,
+        () {
+          final app = FakeAppState();
+          app.settings = app.settings.copyWith(timetableGroupAutoDetected: true);
+          return app;
+        },
+        () => const TimetableScreen(),
+      );
+    });
+
+    testWidgets('InsScreen meets a11y guidelines (light, dark & 2.0x text)',
+        (tester) async {
+      await checkGuidelines(
+        tester,
+        () => FakeAppState(),
+        () => const InsScreen(),
+      );
+    });
+
+    testWidgets('SettingsScreen meets a11y guidelines (light, dark & 2.0x text)',
+        (tester) async {
+      await checkGuidelines(
+        tester,
+        () => FakeAppState(),
+        () => const SettingsScreen(),
+      );
+    });
+  });
+
+  test(
+      'EclassService.isConnectionError detects connection failures and skips HTML fallback',
+      () async {
+    final req = RequestOptions(path: '/webservice/rest/server.php');
+    expect(
+      EclassService.isConnectionError(const SocketException('host lookup')),
+      isTrue,
+    );
+    expect(
+      EclassService.isConnectionError(
+        DioException(requestOptions: req, type: DioExceptionType.connectionError),
+      ),
+      isTrue,
+    );
+    expect(
+      EclassService.isConnectionError(
+        DioException(
+          requestOptions: req,
+          type: DioExceptionType.badResponse,
+          response: Response(requestOptions: req, statusCode: 500),
+        ),
+      ),
+      isFalse,
+    );
+
+    var htmlFallbackCalled = false;
+    final dio = Dio()
+      ..httpClientAdapter = _FakeHttpAdapter((options) async {
+        final uri = options.uri.toString();
+        if (uri.contains('/mod/assign/index.php')) {
+          htmlFallbackCalled = true;
+          return ResponseBody.fromString('<html></html>', 200);
+        }
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+          error: const SocketException('Failed host lookup'),
+        );
+      });
+
+    final service = EclassService(dio: dio);
+    service.restoreCredentials(const UserCredentials(
+      studentId: '12230001',
+      eclassPassword: 'pw',
+      eclassToken: 'tok123',
+    ));
+
+    await expectLater(
+      service.getAssignments('42', 'Test Course'),
+      throwsA(isA<DioException>()),
+    );
+    expect(htmlFallbackCalled, isFalse);
+  });
+
+  testWidgets(
+      'HomeShell shows offline banner with Retry and meets a11y guidelines',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    try {
+      for (final dark in [false, true]) {
+        final app = FakeAppState()..isOffline = true;
+        await tester.pumpWidget(_wrap(app, const HomeShell(), dark: dark));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('offline_status_banner')), findsOneWidget);
+        expect(find.text('Offline mode'), findsOneWidget);
+        expect(find.text('Showing cached data'), findsOneWidget);
+        expect(find.byKey(const ValueKey('offline_retry_btn')), findsOneWidget);
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      }
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final scaledApp = FakeAppState()..isOffline = true;
+      await tester.pumpWidget(_wrap(scaledApp, const HomeShell()));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+
+      final retryApp = FakeAppState()..isOffline = true;
+      await tester.pumpWidget(_wrap(retryApp, const HomeShell()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('offline_retry_btn')));
+      await tester.pumpAndSettle();
+      expect(retryApp.syncEverythingCalls, 1);
+      expect(retryApp.isOffline, isFalse);
+      expect(find.byKey(const ValueKey('offline_status_banner')), findsNothing);
+    } finally {
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      handle.dispose();
+    }
   });
 }
