@@ -11,6 +11,7 @@ import '../services/ai_review_service.dart';
 import '../services/app_logger.dart';
 import '../services/eclass_service.dart';
 import '../services/ins_service.dart';
+import '../services/notification_diff.dart';
 import '../services/notification_service.dart';
 import '../services/timetable_service.dart';
 import '../services/update_service.dart';
@@ -156,6 +157,28 @@ class AppState extends ChangeNotifier {
       });
       return;
     }
+    if (payload.startsWith('course_attendance::')) {
+      final cid = payload.substring('course_attendance::'.length);
+      openTab(0);
+      final matched = courses.cast<Course?>().firstWhere(
+            (c) => c?.id == cid,
+            orElse: () => null,
+          );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final nav = navigatorKey.currentState;
+        if (nav == null) return;
+        nav.popUntil((r) => r.isFirst);
+        if (matched != null) {
+          nav.push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  CourseDetailScreen(course: matched, initialTab: 2),
+            ),
+          );
+        }
+      });
+      return;
+    }
     if (payload.startsWith('timetable::')) {
       final dayIdx = int.tryParse(payload.substring('timetable::'.length));
       navigatorKey.currentState?.popUntil((r) => r.isFirst);
@@ -247,8 +270,10 @@ class AppState extends ChangeNotifier {
     NotificationService.instance.setOnPayloadTap(handleNotificationPayload);
     await _rescheduleAllNotifications();
     await NotificationService.instance.configureBackgroundSync(
-      enabled: isLoggedIn && settings.bgSyncEnabled,
-      intervalHours: settings.bgSyncIntervalHours,
+      enabled: isLoggedIn &&
+          settings.bgSyncEnabled &&
+          settings.hasAnyBgSyncCheck,
+      intervalMinutes: settings.effectiveBgSyncIntervalMinutes,
     );
     await UpdateService.refreshHomeWidgets();
 
@@ -298,8 +323,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
 
     await NotificationService.instance.configureBackgroundSync(
-      enabled: settings.bgSyncEnabled,
-      intervalHours: settings.bgSyncIntervalHours,
+      enabled: settings.bgSyncEnabled && settings.hasAnyBgSyncCheck,
+      intervalMinutes: settings.effectiveBgSyncIntervalMinutes,
     );
     await syncCourses(silent: true);
     syncProfilePhoto();
@@ -535,6 +560,28 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _notifyAssignmentUpdateEvents(
+    List<AssignmentUpdateEvent> events,
+  ) async {
+    for (final ev in events) {
+      final a = ev.assignment;
+      final parts = <String>[];
+      if (ev.deadlineChanged) {
+        parts.add(s.notifDeadlineMoved(a.due));
+      }
+      if (ev.feedbackChanged) {
+        parts.add(s.notifFeedbackUpdated);
+      }
+      if (parts.isEmpty) continue;
+      await NotificationService.instance.showAssignmentUpdateNotification(
+        id: ('assign_upd::${a.id}').hashCode,
+        title: '${a.courseName} • ${a.name}',
+        body: parts.join(' • '),
+        payload: 'assignment::${a.id}',
+      );
+    }
+  }
+
   Future<void> syncCourseDetails(Course course) async {
     if (!isLoggedIn) return;
     try {
@@ -542,10 +589,7 @@ class AppState extends ChangeNotifier {
       final cachedAssignMap = {for (final a in oldAssigns) a.id: a};
       final oldIds = oldAssigns.map((a) => a.id).toSet();
       final oldGrades = await _db.getGrades(course.id);
-      final oldGradeMap = {
-        for (final g in oldGrades)
-          '${g.itemType}::${g.category}::${g.name}': g.value
-      };
+      final oldAttendance = await _db.getAttendance(course.id);
 
       final results = await Future.wait([
         eclass.getAssignments(
@@ -577,34 +621,68 @@ class AppState extends ChangeNotifier {
       }
       await _db.saveCourseFiles(course.id, files);
 
-      if (oldIds.isNotEmpty && settings.notifyAssignments) {
-        for (final a in assigns) {
-          if (!oldIds.contains(a.id) && !hiddenAssignmentIds.contains(a.id)) {
-            await NotificationService.instance.showNotification(
-              id: a.id.hashCode,
-              title: course.name,
-              body: '${a.name}${a.due.isNotEmpty ? ' • ${a.due}' : ''}',
-              payload: 'assignment::${a.id}',
-            );
-          }
+      if (settings.notificationsEnabled && settings.notifyNewAssignments) {
+        final newAssigns = NotificationDiff.diffNewAssignments(
+          oldIds: oldIds,
+          fetched: assigns,
+          hiddenIds: hiddenAssignmentIds,
+        );
+        for (final a in newAssigns) {
+          await NotificationService.instance.showNotification(
+            id: a.id.hashCode,
+            title: course.name,
+            body: '${a.name}${a.due.isNotEmpty ? ' • ${a.due}' : ''}',
+            payload: 'assignment::${a.id}',
+          );
         }
       }
 
-      if (oldGradeMap.isNotEmpty && settings.notifyGrades) {
-        for (final g in grades) {
-          if (!g.isItem) continue;
-          final v = g.value.trim();
-          if (v.isEmpty || v == '-' || v == '—') continue;
+      if (settings.notificationsEnabled && settings.notifyAssignmentUpdates) {
+        final updateEvents = NotificationDiff.diffAssignmentUpdates(
+          oldById: cachedAssignMap,
+          fetched: assigns,
+          hiddenIds: hiddenAssignmentIds,
+        );
+        await _notifyAssignmentUpdateEvents(updateEvents);
+      }
+
+      if (settings.notificationsEnabled && settings.notifyGrades) {
+        final changedGrades = NotificationDiff.diffCourseGrades(
+          oldGrades: oldGrades,
+          newGrades: grades,
+        );
+        for (final g in changedGrades) {
           final key = '${g.itemType}::${g.category}::${g.name}';
-          final prev = oldGradeMap[key];
-          if (prev != v) {
-            await NotificationService.instance.showGradeNotification(
-              id: ('${course.id}::$key').hashCode,
-              title: '${course.name} • ${s.notifyGrades}',
-              body: '${g.name}: $v',
-              payload: 'course_grades::${course.id}',
-            );
-          }
+          await NotificationService.instance.showGradeNotification(
+            id: ('${course.id}::$key').hashCode,
+            title: '${course.name} • ${s.notifyGrades}',
+            body: '${g.name}: ${g.value.trim()}',
+            payload: 'course_grades::${course.id}',
+          );
+        }
+      }
+
+      if (settings.notificationsEnabled && settings.notifyAttendance) {
+        final attEvent = NotificationDiff.diffAttendance(
+          oldData: oldAttendance,
+          newData: attendance,
+        );
+        if (attEvent != null) {
+          final belowThreshold = attEvent.droppedBelowThreshold ||
+              (attEvent.isBelowThreshold && attEvent.absentDelta > 0);
+          await NotificationService.instance.showAttendanceNotification(
+            id: ('attendance::${course.id}').hashCode,
+            title: '${course.name} • ${s.notifyAttendanceShort}',
+            body: s.notifAttendanceSummary(
+              presentDelta: attEvent.presentDelta,
+              absentDelta: attEvent.absentDelta,
+              lateDelta: attEvent.lateDelta,
+              othersDelta: attEvent.othersDelta,
+              percentage: attEvent.attendance.percentage,
+              belowThreshold: belowThreshold,
+            ),
+            payload: 'course_attendance::${course.id}',
+          );
         }
       }
 
@@ -723,17 +801,28 @@ class AppState extends ChangeNotifier {
       allAssignments = await _db.getAssignments();
       AppLogger.instance
           .info('ECLASS', 'Synced ${allAssignments.length} assignments');
-      if (oldIds.isNotEmpty && settings.notifyAssignments) {
-        for (final a in allAssignments) {
-          if (!oldIds.contains(a.id) && !hiddenAssignmentIds.contains(a.id)) {
-            await NotificationService.instance.showNotification(
-              id: a.id.hashCode,
-              title: a.courseName,
-              body: '${a.name}${a.due.isNotEmpty ? ' • ${a.due}' : ''}',
-              payload: 'assignment::${a.id}',
-            );
-          }
+      if (settings.notificationsEnabled && settings.notifyNewAssignments) {
+        final newAssigns = NotificationDiff.diffNewAssignments(
+          oldIds: oldIds,
+          fetched: allAssignments,
+          hiddenIds: hiddenAssignmentIds,
+        );
+        for (final a in newAssigns) {
+          await NotificationService.instance.showNotification(
+            id: a.id.hashCode,
+            title: a.courseName,
+            body: '${a.name}${a.due.isNotEmpty ? ' • ${a.due}' : ''}',
+            payload: 'assignment::${a.id}',
+          );
         }
+      }
+      if (settings.notificationsEnabled && settings.notifyAssignmentUpdates) {
+        final updateEvents = NotificationDiff.diffAssignmentUpdates(
+          oldById: cachedById,
+          fetched: allAssignments,
+          hiddenIds: hiddenAssignmentIds,
+        );
+        await _notifyAssignmentUpdateEvents(updateEvents);
       }
       await _rescheduleDeadlineReminders();
       await _updateLastSync();
@@ -870,7 +959,9 @@ class AppState extends ChangeNotifier {
         insData = data;
         await _db.saveInsData(data);
 
-        if (oldGradeMap.isNotEmpty && settings.notifyGrades) {
+        if (oldGradeMap.isNotEmpty &&
+            settings.notificationsEnabled &&
+            settings.notifyGrades) {
           for (final c in data.courses) {
             final g = c.grade.trim();
             if (g.isEmpty || g == '-' || g == '—') continue;
@@ -1048,8 +1139,16 @@ class AppState extends ChangeNotifier {
     await _db.saveSetting(
         'show_all_courses', updated.showAllCourses.toString());
     await _db.saveSetting(
+        'notifications_enabled', updated.notificationsEnabled.toString());
+    await _db.saveSetting(
+        'notify_new_assignments', updated.notifyNewAssignments.toString());
+    await _db.saveSetting('notify_assignment_updates',
+        updated.notifyAssignmentUpdates.toString());
+    await _db.saveSetting(
         'notify_assignments', updated.notifyAssignments.toString());
     await _db.saveSetting('notify_grades', updated.notifyGrades.toString());
+    await _db.saveSetting(
+        'notify_attendance', updated.notifyAttendance.toString());
     await _db.saveSetting(
         'notify_timetable', updated.notifyTimetable.toString());
     await _db.saveSetting(
@@ -1057,6 +1156,15 @@ class AppState extends ChangeNotifier {
     await _db.saveSetting('bg_sync_enabled', updated.bgSyncEnabled.toString());
     await _db.saveSetting(
         'bg_sync_interval_hours', updated.bgSyncIntervalHours.toString());
+    await _db.saveSetting('bg_sync_interval_minutes',
+        updated.effectiveBgSyncIntervalMinutes.toString());
+    await _db.saveSetting(
+        'bg_sync_new_assignments', updated.bgSyncNewAssignments.toString());
+    await _db.saveSetting('bg_sync_assignment_updates',
+        updated.bgSyncAssignmentUpdates.toString());
+    await _db.saveSetting('bg_sync_grades', updated.bgSyncGrades.toString());
+    await _db.saveSetting(
+        'bg_sync_attendance', updated.bgSyncAttendance.toString());
     await _db.saveSetting('timetable_group', updated.timetableGroup);
     await _db.saveSetting(
       'timetable_group_auto_detected',
@@ -1081,15 +1189,21 @@ class AppState extends ChangeNotifier {
     notifyListeners();
 
     final classRemindersChanged =
-        prev.notifyTimetable != updated.notifyTimetable ||
+        prev.notificationsEnabled != updated.notificationsEnabled ||
+            prev.notifyTimetable != updated.notifyTimetable ||
             prev.reminderOffsetMinutes != updated.reminderOffsetMinutes ||
             prev.timetableGroup != updated.timetableGroup ||
             prev.language != updated.language;
     final deadlineRemindersChanged =
-        prev.notifyAssignments != updated.notifyAssignments ||
+        prev.notificationsEnabled != updated.notificationsEnabled ||
+            prev.notifyAssignments != updated.notifyAssignments ||
             prev.language != updated.language;
-    final bgSyncChanged = prev.bgSyncEnabled != updated.bgSyncEnabled ||
-        prev.bgSyncIntervalHours != updated.bgSyncIntervalHours;
+    final bgSyncChanged =
+        prev.notificationsEnabled != updated.notificationsEnabled ||
+            prev.bgSyncEnabled != updated.bgSyncEnabled ||
+            prev.hasAnyBgSyncCheck != updated.hasAnyBgSyncCheck ||
+            prev.effectiveBgSyncIntervalMinutes !=
+                updated.effectiveBgSyncIntervalMinutes;
     final widgetsChanged = prev.timetableGroup != updated.timetableGroup ||
         prev.language != updated.language ||
         prev.hideSubmitted != updated.hideSubmitted;
@@ -1102,8 +1216,10 @@ class AppState extends ChangeNotifier {
     }
     if (bgSyncChanged) {
       await NotificationService.instance.configureBackgroundSync(
-        enabled: isLoggedIn && updated.bgSyncEnabled,
-        intervalHours: updated.bgSyncIntervalHours,
+        enabled: isLoggedIn &&
+            updated.bgSyncEnabled &&
+            updated.hasAnyBgSyncCheck,
+        intervalMinutes: updated.effectiveBgSyncIntervalMinutes,
       );
     }
     if (widgetsChanged) {
@@ -1123,7 +1239,7 @@ class AppState extends ChangeNotifier {
         : TimetableService.filterByClass(timetableEntries, group);
     await NotificationService.instance.rescheduleClassReminders(
       groupEntries: groupEntries,
-      enabled: settings.notifyTimetable,
+      enabled: settings.notificationsEnabled && settings.notifyTimetable,
       offsetMinutes: settings.reminderOffsetMinutes,
       isRu: settings.language == 'ru',
     );
@@ -1132,7 +1248,7 @@ class AppState extends ChangeNotifier {
   Future<void> _rescheduleDeadlineReminders() async {
     await NotificationService.instance.rescheduleDeadlineReminders(
       assignments: activeAssignments,
-      enabled: settings.notifyAssignments,
+      enabled: settings.notificationsEnabled && settings.notifyAssignments,
       isRu: settings.language == 'ru',
     );
   }

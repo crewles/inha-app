@@ -636,12 +636,21 @@ class AppSettings {
   final String language; // ru | en
   final bool hideSubmitted;
   final bool showAllCourses;
+  final bool notificationsEnabled;
+  final bool notifyNewAssignments;
+  final bool notifyAssignmentUpdates;
   final bool notifyAssignments;
   final bool notifyGrades;
+  final bool notifyAttendance;
   final bool notifyTimetable;
   final int reminderOffsetMinutes;
   final bool bgSyncEnabled;
   final int bgSyncIntervalHours;
+  final int bgSyncIntervalMinutes;
+  final bool bgSyncNewAssignments;
+  final bool bgSyncAssignmentUpdates;
+  final bool bgSyncGrades;
+  final bool bgSyncAttendance;
   final String timetableGroup;
   final bool timetableGroupAutoDetected;
   final int lastSyncAt;
@@ -654,18 +663,29 @@ class AppSettings {
   final bool aiCustomSupportsImages;
   final bool aiCustomSupportsPdf;
 
+  static const int totalNotificationCategories = 6;
+
   const AppSettings({
     this.themeMode = 'system',
     this.dynamicColor = true,
     this.language = 'ru',
     this.hideSubmitted = false,
     this.showAllCourses = false,
+    this.notificationsEnabled = true,
+    this.notifyNewAssignments = true,
+    this.notifyAssignmentUpdates = true,
     this.notifyAssignments = true,
     this.notifyGrades = true,
+    this.notifyAttendance = true,
     this.notifyTimetable = true,
     this.reminderOffsetMinutes = 15,
     this.bgSyncEnabled = true,
     this.bgSyncIntervalHours = 2,
+    this.bgSyncIntervalMinutes = 0,
+    this.bgSyncNewAssignments = true,
+    this.bgSyncAssignmentUpdates = true,
+    this.bgSyncGrades = true,
+    this.bgSyncAttendance = true,
     this.timetableGroup = '',
     this.timetableGroupAutoDetected = false,
     this.lastSyncAt = 0,
@@ -679,6 +699,46 @@ class AppSettings {
     this.aiCustomSupportsPdf = false,
   });
 
+  int get effectiveBgSyncIntervalMinutes =>
+      bgSyncIntervalMinutes > 0 ? bgSyncIntervalMinutes : (bgSyncIntervalHours * 60);
+
+  bool get hasAnyOnlineNotification =>
+      notificationsEnabled &&
+      (notifyNewAssignments ||
+          notifyAssignmentUpdates ||
+          notifyGrades ||
+          notifyAttendance);
+
+  bool get effectiveBgSyncNewAssignments =>
+      notificationsEnabled && notifyNewAssignments && bgSyncNewAssignments;
+
+  bool get effectiveBgSyncAssignmentUpdates =>
+      notificationsEnabled && notifyAssignmentUpdates && bgSyncAssignmentUpdates;
+
+  bool get effectiveBgSyncGrades =>
+      notificationsEnabled && notifyGrades && bgSyncGrades;
+
+  bool get effectiveBgSyncAttendance =>
+      notificationsEnabled && notifyAttendance && bgSyncAttendance;
+
+  bool get hasAnyBgSyncCheck =>
+      effectiveBgSyncNewAssignments ||
+      effectiveBgSyncAssignmentUpdates ||
+      effectiveBgSyncGrades ||
+      effectiveBgSyncAttendance;
+
+  int get enabledNotificationCategoriesCount {
+    if (!notificationsEnabled) return 0;
+    var count = 0;
+    if (notifyNewAssignments) count++;
+    if (notifyAssignmentUpdates) count++;
+    if (notifyAssignments) count++;
+    if (notifyGrades) count++;
+    if (notifyAttendance) count++;
+    if (notifyTimetable) count++;
+    return count;
+  }
+
   bool get isAiConfigured =>
       aiApiKey.trim().isNotEmpty &&
       aiModel.trim().isNotEmpty &&
@@ -690,12 +750,21 @@ class AppSettings {
     String? language,
     bool? hideSubmitted,
     bool? showAllCourses,
+    bool? notificationsEnabled,
+    bool? notifyNewAssignments,
+    bool? notifyAssignmentUpdates,
     bool? notifyAssignments,
     bool? notifyGrades,
+    bool? notifyAttendance,
     bool? notifyTimetable,
     int? reminderOffsetMinutes,
     bool? bgSyncEnabled,
     int? bgSyncIntervalHours,
+    int? bgSyncIntervalMinutes,
+    bool? bgSyncNewAssignments,
+    bool? bgSyncAssignmentUpdates,
+    bool? bgSyncGrades,
+    bool? bgSyncAttendance,
     String? timetableGroup,
     bool? timetableGroupAutoDetected,
     int? lastSyncAt,
@@ -714,13 +783,26 @@ class AppSettings {
       language: language ?? this.language,
       hideSubmitted: hideSubmitted ?? this.hideSubmitted,
       showAllCourses: showAllCourses ?? this.showAllCourses,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      notifyNewAssignments: notifyNewAssignments ?? this.notifyNewAssignments,
+      notifyAssignmentUpdates:
+          notifyAssignmentUpdates ?? this.notifyAssignmentUpdates,
       notifyAssignments: notifyAssignments ?? this.notifyAssignments,
       notifyGrades: notifyGrades ?? this.notifyGrades,
+      notifyAttendance: notifyAttendance ?? this.notifyAttendance,
       notifyTimetable: notifyTimetable ?? this.notifyTimetable,
       reminderOffsetMinutes:
           reminderOffsetMinutes ?? this.reminderOffsetMinutes,
       bgSyncEnabled: bgSyncEnabled ?? this.bgSyncEnabled,
       bgSyncIntervalHours: bgSyncIntervalHours ?? this.bgSyncIntervalHours,
+      bgSyncIntervalMinutes:
+          bgSyncIntervalMinutes ?? this.bgSyncIntervalMinutes,
+      bgSyncNewAssignments:
+          bgSyncNewAssignments ?? this.bgSyncNewAssignments,
+      bgSyncAssignmentUpdates:
+          bgSyncAssignmentUpdates ?? this.bgSyncAssignmentUpdates,
+      bgSyncGrades: bgSyncGrades ?? this.bgSyncGrades,
+      bgSyncAttendance: bgSyncAttendance ?? this.bgSyncAttendance,
       timetableGroup: timetableGroup ?? this.timetableGroup,
       timetableGroupAutoDetected:
           timetableGroupAutoDetected ?? this.timetableGroupAutoDetected,

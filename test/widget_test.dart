@@ -25,6 +25,7 @@ import 'package:inhahub/ui/screens/home_shell.dart';
 import 'package:inhahub/ui/screens/ins_screen.dart';
 import 'package:inhahub/ui/screens/login_screen.dart';
 import 'package:inhahub/ui/screens/logs_screen.dart';
+import 'package:inhahub/ui/screens/notification_settings_screen.dart';
 import 'package:inhahub/ui/screens/privacy_policy_screen.dart';
 import 'package:inhahub/ui/screens/settings_screen.dart';
 import 'package:inhahub/ui/screens/syllabus_screen.dart';
@@ -1197,7 +1198,22 @@ void main() {
     expect(find.text('Haptic feedback'), findsOneWidget);
     expect(find.text('Home Screen Widgets'), findsOneWidget);
 
-    final testNotifBtn = find.byKey(const ValueKey('test_notifications_btn'));
+    expect(find.byKey(const ValueKey('test_notifications_btn')), findsNothing);
+
+    final openNotifBtn =
+        find.byKey(const ValueKey('open_notification_settings_btn'));
+    await tester.scrollUntilVisible(
+      openNotifBtn,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(openNotifBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(openNotifBtn);
+    await tester.pumpAndSettle();
+
+    final testNotifBtn =
+        find.byKey(const ValueKey('notif_settings_diagnostics_btn'));
     await tester.scrollUntilVisible(
       testNotifBtn,
       250,
@@ -1216,6 +1232,8 @@ void main() {
     expect(find.byKey(const ValueKey('notif_test_10s_btn')), findsOneWidget);
 
     Navigator.of(tester.element(find.text('Notification Diagnostics'))).pop();
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.text('Notification Preferences'))).pop();
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
@@ -1416,6 +1434,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.byKey(const ValueKey('privacy_github_btn')), findsOneWidget);
+
   });
 
   testWidgets(
@@ -2905,6 +2924,16 @@ Here is your review:
         () => const SettingsScreen(),
       );
     });
+
+    testWidgets(
+        'NotificationSettingsScreen meets a11y guidelines (light, dark & 2.0x text)',
+        (tester) async {
+      await checkGuidelines(
+        tester,
+        () => FakeAppState(),
+        () => const NotificationSettingsScreen(),
+      );
+    });
   });
 
   test(
@@ -3003,6 +3032,7 @@ Here is your review:
       handle.dispose();
     }
   });
+
   test('EclassService.parseSyllabusHtml extracts info, weights, sections, weekly plan, attachments, and fallback',
       () {
     const sampleHtml = '''
@@ -3287,4 +3317,113 @@ Here is your review:
         'Assignment 1 (15%): Technical Research Brief');
   });
 
+  testWidgets(
+      'NotificationSettingsScreen toggles all categories, master switch & shared interval',
+      (tester) async {
+    final app = FakeAppState();
+    await tester.pumpWidget(_wrap(app, const SettingsScreen()));
+    await tester.pumpAndSettle();
+
+    final openNotifBtn =
+        find.byKey(const ValueKey('open_notification_settings_btn'));
+    await tester.scrollUntilVisible(
+      openNotifBtn,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(openNotifBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Notification Preferences'), findsOneWidget);
+    expect(find.text('6/6'), findsOneWidget);
+
+    await tester.tap(openNotifBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('New assignments'), findsOneWidget);
+    expect(find.text('Assignment updates'), findsOneWidget);
+    expect(find.text('Attendance updates'), findsOneWidget);
+
+    Future<void> tapWithScroll(Finder target, {double delta = 200}) async {
+      await tester.scrollUntilVisible(
+        target,
+        delta,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    // 1. Toggle independent background sync source chips before changing main switches
+    await tapWithScroll(find.byKey(const ValueKey('bg_chip_attendance')));
+    expect(app.settings.bgSyncAttendance, isFalse);
+    expect(app.settings.notifyAttendance, isTrue);
+
+    await tapWithScroll(find.byKey(const ValueKey('bg_chip_grades')));
+    expect(app.settings.bgSyncGrades, isFalse);
+    expect(app.settings.notifyGrades, isTrue);
+
+    final intervalControl =
+        find.byKey(const ValueKey('bg_sync_interval_control'));
+    expect(intervalControl, findsOneWidget);
+    await tester.tap(find.descendant(
+      of: intervalControl,
+      matching: find.text('30m'),
+    ));
+    await tester.pumpAndSettle();
+    expect(app.settings.effectiveBgSyncIntervalMinutes, 30);
+
+    // 2. Scroll back up to toggle individual notification categories
+    await tapWithScroll(
+      find.byKey(const ValueKey('switch_notify_new_assignments')),
+      delta: -200,
+    );
+    expect(app.settings.notifyNewAssignments, isFalse);
+
+    await tapWithScroll(
+        find.byKey(const ValueKey('switch_notify_assignment_updates')));
+    expect(app.settings.notifyAssignmentUpdates, isFalse);
+
+    await tapWithScroll(find.byKey(const ValueKey('switch_notify_deadlines')));
+    expect(app.settings.notifyAssignments, isFalse);
+
+    await tapWithScroll(find.byKey(const ValueKey('switch_notify_grades')));
+    expect(app.settings.notifyGrades, isFalse);
+
+    await tapWithScroll(find.byKey(const ValueKey('switch_notify_attendance')));
+    expect(app.settings.notifyAttendance, isFalse);
+
+    await tapWithScroll(find.byKey(const ValueKey('switch_notify_timetable')));
+    expect(app.settings.notifyTimetable, isFalse);
+
+    // Verify background chip becomes disabled when its parent category is off
+    final newAssignChipFinder =
+        find.byKey(const ValueKey('bg_chip_new_assignments'));
+    await tester.scrollUntilVisible(
+      newAssignChipFinder,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(newAssignChipFinder);
+    await tester.pumpAndSettle();
+    final newAssignChip = tester.widget<FilterChip>(newAssignChipFinder);
+    expect(newAssignChip.onSelected, isNull);
+
+    final masterSwitch =
+        find.byKey(const ValueKey('switch_notifications_master'));
+    await tester.scrollUntilVisible(
+      masterSwitch,
+      -250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(masterSwitch);
+    await tester.pumpAndSettle();
+
+    await tester.tap(masterSwitch);
+    await tester.pumpAndSettle();
+    expect(app.settings.notificationsEnabled, isFalse);
+    expect(app.settings.enabledNotificationCategoriesCount, 0);
+  });
 }

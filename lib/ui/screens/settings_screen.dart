@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../models/models.dart';
 import '../../services/ai_review_service.dart';
 import '../../services/update_service.dart';
 import '../../state/app_state.dart';
@@ -17,6 +18,7 @@ import '../widgets/expressive_widgets.dart';
 import 'document_scanner_screen.dart';
 import 'drafts_screen.dart';
 import 'logs_screen.dart';
+import 'notification_settings_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'widget_gallery_screen.dart';
 
@@ -696,198 +698,139 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildSwitchRow(
-                  icon: Icons.timer_outlined,
-                  title: s.deadlineRemindersTitle,
-                  subtitle: s.deadlineRemindersSub,
-                  value: settings.notifyAssignments,
-                  onChanged: (v) => app.updateSettings(
-                    settings.copyWith(notifyAssignments: v),
-                  ),
-                  cs: cs,
-                  tt: tt,
-                ),
-                _divider(cs),
-                _buildSwitchRow(
-                  icon: Icons.notifications_active_outlined,
-                  title: s.classRemindersTitle,
-                  subtitle:
-                      s.classRemindersBefore(settings.reminderOffsetMinutes),
-                  value: settings.notifyTimetable,
-                  onChanged: (v) => app.updateSettings(
-                    settings.copyWith(notifyTimetable: v),
-                  ),
-                  cs: cs,
-                  tt: tt,
-                ),
-                if (settings.notifyTimetable) ...[
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: ExpressiveSegmentedControl<int>(
-                      expand: false,
-                      scrollable: true,
-                      semanticsLabel: s.classRemindersTitle,
-                      itemPadding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
-                      ),
-                      segments: [
-                        ExpressiveSegment(
-                          value: 5,
-                          label: s.isRu ? '5м' : '5m',
-                          semanticLabel: s.isRu ? '5 минут' : '5 minutes',
-                        ),
-                        ExpressiveSegment(
-                          value: 10,
-                          label: s.isRu ? '10м' : '10m',
-                          semanticLabel: s.isRu ? '10 минут' : '10 minutes',
-                        ),
-                        ExpressiveSegment(
-                          value: 15,
-                          label: s.isRu ? '15м' : '15m',
-                          semanticLabel: s.isRu ? '15 минут' : '15 minutes',
-                        ),
-                        ExpressiveSegment(
-                          value: 30,
-                          label: s.isRu ? '30м' : '30m',
-                          semanticLabel: s.isRu ? '30 минут' : '30 minutes',
-                        ),
-                        ExpressiveSegment(
-                          value: 60,
-                          label: s.isRu ? '1ч' : '1h',
-                          semanticLabel: s.isRu ? '1 час' : '1 hour',
-                        ),
-                      ],
-                      selected: settings.reminderOffsetMinutes,
-                      onChanged: (m) => app.updateSettings(
-                        settings.copyWith(reminderOffsetMinutes: m),
-                      ),
-                    ),
-                  ),
-                ],
-                if (!isIos) ...[
-                  _divider(cs),
-                  _buildSwitchRow(
-                    icon: Icons.sync_rounded,
-                    title: s.autoCheckTasksTitle,
-                    subtitle: s.autoCheckTasksSub,
-                    value: settings.bgSyncEnabled,
-                    onChanged: (v) => app.updateSettings(
-                      settings.copyWith(bgSyncEnabled: v),
-                    ),
-                    cs: cs,
-                    tt: tt,
-                  ),
-                  if (settings.bgSyncEnabled) ...[
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: ExpressiveSegmentedControl<int>(
-                        expand: false,
-                        scrollable: true,
-                        semanticsLabel: s.autoCheckTasksTitle,
-                        itemPadding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 6),
-                        segments: [
-                          ExpressiveSegment(
-                            value: 1,
-                            label: s.isRu ? '1ч' : '1h',
-                            semanticLabel: s.isRu ? '1 час' : '1 hour',
-                          ),
-                          ExpressiveSegment(
-                            value: 2,
-                            label: s.isRu ? '2ч' : '2h',
-                            semanticLabel: s.isRu ? '2 часа' : '2 hours',
-                          ),
-                          ExpressiveSegment(
-                            value: 4,
-                            label: s.isRu ? '4ч' : '4h',
-                            semanticLabel: s.isRu ? '4 часа' : '4 hours',
-                          ),
-                        ],
-                        selected: settings.bgSyncIntervalHours,
-                        onChanged: (h) => app.updateSettings(
-                          settings.copyWith(bgSyncIntervalHours: h),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-                _divider(cs),
-                _buildSwitchRow(
-                  icon: Icons.grade_outlined,
-                  title: s.gradeAlertsTitle,
-                  subtitle: s.gradeAlertsSub,
-                  value: settings.notifyGrades,
-                  onChanged: (v) {
-                    AppHaptics.selection();
-                    app.updateSettings(
-                      settings.copyWith(notifyGrades: v),
-                    );
-                  },
-                  cs: cs,
-                  tt: tt,
-                ),
-                _divider(cs),
                 MergeSemantics(
                   child: Material(
                     color: Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      key: const ValueKey('test_notifications_btn'),
+                      key: const ValueKey('open_notification_settings_btn'),
                       borderRadius: BorderRadius.circular(14),
                       onTap: () {
-                        AppHaptics.light();
-                        showNotificationDiagnosticsSheet(context, app);
+                        AppHaptics.selection();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const NotificationSettingsScreen(),
+                          ),
+                        );
                       },
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 48),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 4, vertical: 6),
-                          child: Row(
-                            children: [
-                              ExcludeSemantics(
-                                child: SquircleIcon(
-                                  size: 40,
-                                  radius: 14,
-                                  iconSize: 20,
-                                  icon: Icons.notifications_paused_outlined,
-                                  backgroundColor: cs.primaryFixed,
-                                  iconColor: cs.onPrimaryFixed,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      s.testNotificationsTitle,
-                                      style: tt.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                          child: Builder(
+                            builder: (context) {
+                              final textScale =
+                                  MediaQuery.textScalerOf(context).scale(1.0);
+                              final masterOn = settings.notificationsEnabled;
+                              final activeCount =
+                                  settings.enabledNotificationCategoriesCount;
+                              const totalCount =
+                                  AppSettings.totalNotificationCategories;
+                              final intervalText = (!isIos &&
+                                      masterOn &&
+                                      settings.bgSyncEnabled &&
+                                      settings.hasAnyBgSyncCheck)
+                                  ? s.syncIntervalShort(
+                                      settings.effectiveBgSyncIntervalMinutes)
+                                  : null;
+                              final badge = ExpressivePill(
+                                label: masterOn
+                                    ? '$activeCount/$totalCount'
+                                    : s.notifOffBadge,
+                                backgroundColor: masterOn
+                                    ? cs.secondaryFixed
+                                    : cs.surfaceContainerHigh,
+                                foregroundColor: masterOn
+                                    ? cs.onSecondaryFixed
+                                    : cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
+                              );
+                              final infoRow = Row(
+                                children: [
+                                  ExcludeSemantics(
+                                    child: SquircleIcon(
+                                      size: 40,
+                                      radius: 14,
+                                      iconSize: 20,
+                                      icon: masterOn
+                                          ? Icons.notifications_active_outlined
+                                          : Icons.notifications_off_outlined,
+                                      backgroundColor: cs.primaryFixed,
+                                      iconColor: cs.onPrimaryFixed,
                                     ),
-                                    Text(
-                                      s.testNotificationsSub,
-                                      style: tt.bodySmall?.copyWith(
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          s.customNotificationsTitle,
+                                          style: tt.titleSmall?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        Text(
+                                          masterOn
+                                              ? s.notifSummaryActive(
+                                                  activeCount,
+                                                  totalCount,
+                                                  intervalText,
+                                                )
+                                              : s.notifSummaryPaused,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: tt.bodySmall?.copyWith(
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (textScale <= 1.3) ...[
+                                    const SizedBox(width: 8),
+                                    badge,
+                                    const SizedBox(width: 6),
+                                    ExcludeSemantics(
+                                      child: Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 20,
                                         color: cs.onSurfaceVariant,
                                       ),
                                     ),
                                   ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              ExcludeSemantics(
-                                child: Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 20,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                                ],
+                              );
+                              if (textScale > 1.3) {
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    infoRow,
+                                    const SizedBox(height: 8),
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 52),
+                                      child: Row(
+                                        children: [
+                                          badge,
+                                          const Spacer(),
+                                          ExcludeSemantics(
+                                            child: Icon(
+                                              Icons.chevron_right_rounded,
+                                              size: 20,
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              }
+                              return infoRow;
+                            },
                           ),
                         ),
                       ),

@@ -100,6 +100,36 @@ class NotificationService {
         channelName: 'Grade Updates',
       );
 
+  Future<void> showAssignmentUpdateNotification({
+    required int id,
+    required String title,
+    required String body,
+    String? payload,
+  }) =>
+      showNotification(
+        id: id,
+        title: title,
+        body: body,
+        payload: payload,
+        channelId: 'inha_assignment_updates',
+        channelName: 'Assignment Updates',
+      );
+
+  Future<void> showAttendanceNotification({
+    required int id,
+    required String title,
+    required String body,
+    String? payload,
+  }) =>
+      showNotification(
+        id: id,
+        title: title,
+        body: body,
+        payload: payload,
+        channelId: 'inha_attendance',
+        channelName: 'Attendance Updates',
+      );
+
   Future<bool?> areNotificationsEnabled() async {
     if (!_initialized) await init();
     if (!kIsWeb && Platform.isIOS) {
@@ -404,13 +434,16 @@ class NotificationService {
 
   Future<void> configureBackgroundSync({
     required bool enabled,
-    required int intervalHours,
+    int? intervalMinutes,
+    int intervalHours = 2,
   }) async {
     if (kIsWeb || !Platform.isAndroid) return;
+    final effectiveMinutes =
+        (intervalMinutes ?? (intervalHours * 60)).clamp(15, 24 * 60);
     try {
       if (enabled) {
         await _bgChannel.invokeMethod('schedule', {
-          'intervalMinutes': intervalHours * 60,
+          'intervalMinutes': effectiveMinutes,
         });
       } else {
         await _bgChannel.invokeMethod('cancel');

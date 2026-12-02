@@ -319,20 +319,39 @@ class AppDatabase {
     final map = {
       for (final r in rows) r['key'] as String: r['value'] as String
     };
+    final notifyAssignments = (map['notify_assignments'] ?? 'true') == 'true';
+    final bgSyncIntervalHours =
+        int.tryParse(map['bg_sync_interval_hours'] ?? '2') ?? 2;
     return AppSettings(
       themeMode: map['theme_mode'] ?? 'system',
       dynamicColor: (map['dynamic_color'] ?? 'true') == 'true',
       language: map['language'] ?? 'ru',
       hideSubmitted: (map['hide_submitted'] ?? 'false') == 'true',
       showAllCourses: (map['show_all_courses'] ?? 'false') == 'true',
-      notifyAssignments: (map['notify_assignments'] ?? 'true') == 'true',
+      notificationsEnabled: (map['notifications_enabled'] ?? 'true') == 'true',
+      notifyNewAssignments: map.containsKey('notify_new_assignments')
+          ? map['notify_new_assignments'] == 'true'
+          : notifyAssignments,
+      notifyAssignmentUpdates: map.containsKey('notify_assignment_updates')
+          ? map['notify_assignment_updates'] == 'true'
+          : notifyAssignments,
+      notifyAssignments: notifyAssignments,
       notifyGrades: (map['notify_grades'] ?? 'true') == 'true',
+      notifyAttendance: (map['notify_attendance'] ?? 'true') == 'true',
       notifyTimetable: (map['notify_timetable'] ?? 'true') == 'true',
       reminderOffsetMinutes:
           int.tryParse(map['reminder_offset_minutes'] ?? '15') ?? 15,
       bgSyncEnabled: (map['bg_sync_enabled'] ?? 'true') == 'true',
-      bgSyncIntervalHours:
-          int.tryParse(map['bg_sync_interval_hours'] ?? '2') ?? 2,
+      bgSyncIntervalHours: bgSyncIntervalHours,
+      bgSyncIntervalMinutes:
+          int.tryParse(map['bg_sync_interval_minutes'] ?? '') ??
+              (bgSyncIntervalHours * 60),
+      bgSyncNewAssignments:
+          (map['bg_sync_new_assignments'] ?? 'true') == 'true',
+      bgSyncAssignmentUpdates:
+          (map['bg_sync_assignment_updates'] ?? 'true') == 'true',
+      bgSyncGrades: (map['bg_sync_grades'] ?? 'true') == 'true',
+      bgSyncAttendance: (map['bg_sync_attendance'] ?? 'true') == 'true',
       timetableGroup: map['timetable_group'] ?? '',
       timetableGroupAutoDetected:
           (map['timetable_group_auto_detected'] ?? 'false') == 'true',

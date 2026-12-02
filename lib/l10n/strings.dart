@@ -505,8 +505,131 @@ class S {
   // Notifications & Diagnostics
   String get gradeAlertsTitle => isRu ? 'Новые оценки' : 'New grade alerts';
   String get gradeAlertsSub => isRu
-      ? 'Уведомлять при появлении или изменении оценок'
+      ? 'Уведомлять при появлении или изменении оценок в eClass и INS'
       : 'Alert when course or INS grades update';
+  String get customNotificationsTitle =>
+      isRu ? 'Настройка уведомлений' : 'Notification Preferences';
+  String get notificationsMasterTitle =>
+      isRu ? 'Уведомления приложения' : 'App notifications';
+  String notificationsMasterOnSub(int active, int total) => isRu
+      ? 'Активно категорий: $active из $total'
+      : '$active of $total categories active';
+  String get notificationsMasterOffSub => isRu
+      ? 'Все уведомления и фоновые оповещения выключены'
+      : 'All alerts and background notifications are paused';
+  String notifSummaryActive(int active, int total, String? intervalLabel) {
+    if (intervalLabel == null || intervalLabel.isEmpty) {
+      return isRu
+          ? 'Включено $active из $total категорий'
+          : '$active of $total categories active';
+    }
+    return isRu
+        ? 'Включено $active из $total • проверка каждые $intervalLabel'
+        : '$active of $total active • check every $intervalLabel';
+  }
+
+  String get notifSummaryPaused =>
+      isRu ? 'Все уведомления отключены' : 'All notifications muted';
+  String get notifOffBadge => isRu ? 'Выкл' : 'Off';
+
+  String get notifAssignmentsGroup => isRu ? 'Задания' : 'Assignments';
+  String get notifAcademicsGroup =>
+      isRu ? 'Оценки и посещаемость' : 'Grades & Attendance';
+  String get notifScheduleGroup => isRu ? 'Расписание' : 'Schedule';
+  String get notifBgSyncGroup => isRu ? 'Фоновая проверка' : 'Background Sync';
+  String get notifDiagnosticsGroup => isRu ? 'Проверка работы' : 'Diagnostics';
+
+  String get notifyNewAssignmentsTitle =>
+      isRu ? 'Новые задания' : 'New assignments';
+  String get notifyNewAssignmentsSub => isRu
+      ? 'Уведомлять при публикации нового задания на eClass'
+      : 'Alert when a new assignment is posted on eClass';
+  String get notifyAssignmentUpdatesTitle =>
+      isRu ? 'Изменения в заданиях' : 'Assignment updates';
+  String get notifyAssignmentUpdatesSub => isRu
+      ? 'Перенос дедлайна или новый отзыв преподавателя'
+      : 'Due date changes or new instructor feedback';
+  String get notifyAttendanceTitle =>
+      isRu ? 'Обновления посещаемости' : 'Attendance updates';
+  String get notifyAttendanceSub => isRu
+      ? 'Новые отметки, пропуски, опоздания и порог < 80%'
+      : 'New marks, absences, lates & below-80% warnings';
+  String get notifyAttendanceShort => isRu ? 'Посещаемость' : 'Attendance';
+  String get notifyNewAssignmentsShort =>
+      isRu ? 'Новые задания' : 'New tasks';
+  String get notifyAssignmentUpdatesShort =>
+      isRu ? 'Изменения заданий' : 'Task updates';
+  String get notifyGradesShort => isRu ? 'Оценки' : 'Grades';
+
+  String get sharedSyncIntervalLabel =>
+      isRu ? 'Общий интервал проверки' : 'Shared check interval';
+  String get sharedSyncIntervalSub => isRu
+      ? 'Единый интервал фоновой проверки всех выбранных категорий'
+      : 'Single background check interval for all tracked categories';
+  String sharedSyncTrackedHint(List<String> labels) => isRu
+      ? 'Отслеживается каждые ${labels.join(', ')}'
+      : 'Tracked: ${labels.join(', ')}';
+  String get sharedSyncTrackedPrefix => isRu ? 'Проверяется в фоне' : 'Tracked in background';
+  String get bgSyncSelectSourcesTitle =>
+      isRu ? 'Что проверять в фоне' : 'What to check in background';
+  String get bgSyncSelectSourcesSub => isRu
+      ? 'Отключённые пункты проверяются только при открытии приложения'
+      : 'Unchecked items only sync when you open the app';
+  String get sharedSyncNoneTrackedHint => isRu
+      ? 'Ни одна категория не выбрана для фона — фоновая проверка на паузе'
+      : 'No background sources selected — background sync is paused';
+
+  String syncIntervalShort(int minutes) {
+    if (minutes < 60) return isRu ? '$minutesм' : '${minutes}m';
+    final hours = minutes ~/ 60;
+    return isRu ? '$hoursч' : '${hours}h';
+  }
+
+  String syncIntervalSemantic(int minutes) {
+    if (minutes < 60) return isRu ? '$minutes минут' : '$minutes minutes';
+    final hours = minutes ~/ 60;
+    if (!isRu) return hours == 1 ? '1 hour' : '$hours hours';
+    if (hours == 1) return '1 час';
+    if (hours >= 2 && hours <= 4) return '$hours часа';
+    return '$hours часов';
+  }
+
+  String notifDeadlineMoved(String newDue) => isRu
+      ? 'Дедлайн перенесён: $newDue'
+      : 'Deadline updated: $newDue';
+  String get notifFeedbackUpdated =>
+      isRu ? 'Добавлен отзыв преподавателя' : 'Instructor feedback posted';
+  String notifAttendanceSummary({
+    required int presentDelta,
+    required int absentDelta,
+    required int lateDelta,
+    required int othersDelta,
+    required double percentage,
+    required bool belowThreshold,
+  }) {
+    final parts = <String>[];
+    if (presentDelta > 0) {
+      parts.add(isRu ? '+$presentDelta присут.' : '+$presentDelta present');
+    }
+    if (absentDelta > 0) {
+      parts.add(isRu ? '+$absentDelta пропуск' : '+$absentDelta absent');
+    }
+    if (lateDelta > 0) {
+      parts.add(isRu ? '+$lateDelta опозд.' : '+$lateDelta late');
+    }
+    if (othersDelta > 0) {
+      parts.add(isRu ? '+$othersDelta проч.' : '+$othersDelta other');
+    }
+    final pct = percentage.round();
+    final base = parts.isEmpty
+        ? (isRu ? 'Обновлена отметка посещаемости' : 'Attendance record updated')
+        : parts.join(', ');
+    final suffix = belowThreshold
+        ? (isRu ? ' • $pct% (ниже 80%!)' : ' • $pct% (below 80%!)')
+        : ' • $pct%';
+    return '$base$suffix';
+  }
+
   String get testNotificationsTitle =>
       isRu ? 'Проверить уведомления' : 'Test Notifications';
   String get testNotificationsSub => isRu
@@ -604,14 +727,16 @@ class S {
       ? const [
           'Начало пар (офлайн): за выбранное число минут до каждой пары недели.',
           'Дедлайны (офлайн): за 24 часа и за 2 часа до сдачи (кроме скрытых).',
-          'Новые задания в фоне: автоматическая проверка новых публикаций в eClass.',
+          'Новые задания и изменения: новые публикации, перенос дедлайнов и отзывы.',
           'Новые оценки: при обновлении оценок в eClass или портале INS.',
+          'Посещаемость: при появлении или изменении отметок и снижении ниже 80%.',
         ]
       : const [
           'Class Reminders (offline): weekly alerts before each group lecture.',
           'Assignment Deadlines (offline): 24h & 2h before due date (excludes hidden).',
-          'Background New Tasks: automatic checks for newly posted eClass tasks.',
+          'New Tasks & Updates: newly posted tasks, moved deadlines, and feedback.',
           'Grade Updates: when new grades appear on eClass or INS sync.',
+          'Attendance Updates: new or changed attendance marks and < 80% alerts.',
         ];
 
   // Auto-Updater
