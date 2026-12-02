@@ -34,6 +34,7 @@ class AppState extends ChangeNotifier {
   bool isInsLoading = false;
   bool isTimetableLoading = false;
   bool isCheckingUpdate = false;
+  bool isOffline = false;
   String? lastError;
   String? insError;
 
@@ -495,6 +496,7 @@ class AppState extends ChangeNotifier {
     }
     try {
       final fetched = await eclass.getCourses();
+      isOffline = false;
       if (fetched.isNotEmpty) {
         courses = fetched;
         await _db.saveCourses(fetched);
@@ -512,6 +514,9 @@ class AppState extends ChangeNotifier {
       syncProfilePhoto();
       autoDetectTimetableGroupIfNeeded(refreshHints: true);
     } catch (e) {
+      if (EclassService.isConnectionError(e)) {
+        isOffline = true;
+      }
       lastError = e.toString();
       AppLogger.instance.error('ECLASS', 'syncCourses failed', e);
     } finally {
@@ -611,8 +616,12 @@ class AppState extends ChangeNotifier {
       filesByCourse[course.id] = await _db.getCourseFiles(course.id);
       await _rescheduleDeadlineReminders();
       await UpdateService.refreshHomeWidgets();
+      isOffline = false;
       notifyListeners();
     } catch (e) {
+      if (EclassService.isConnectionError(e)) {
+        isOffline = true;
+      }
       lastError = e.toString();
       AppLogger.instance.error('ECLASS', 'syncCourseDetails failed', e);
       notifyListeners();
@@ -655,31 +664,54 @@ class AppState extends ChangeNotifier {
           }
         }
         syncClean = eclass.lastAssignmentsStatusFailures == 0;
+        isOffline = false;
       } catch (e) {
-        AppLogger.instance.error(
-            'ECLASS', 'Batch assignments sync fell back to per-course', e);
-        var perCourseFailures = 0;
-        for (final c in targetCourses) {
-          try {
-            final assigns = await eclass.getAssignments(
-              c.id,
-              c.name,
-              cachedById: cachedById,
-            );
-            await _db.saveCourseAssignments(c.id, assigns);
-            if (eclass.lastAssignmentsStatusFailures > 0) {
+        if (EclassService.isConnectionError(e)) {
+          isOffline = true;
+          AppLogger.instance.warn(
+            'ECLASS',
+            'Assignments sync skipped: host unreachable: $e',
+          );
+          syncClean = false;
+        } else {
+          AppLogger.instance.error(
+              'ECLASS', 'Batch assignments sync fell back to per-course', e);
+          var perCourseFailures = 0;
+          var hitConnectionError = false;
+          for (final c in targetCourses) {
+            try {
+              final assigns = await eclass.getAssignments(
+                c.id,
+                c.name,
+                cachedById: cachedById,
+              );
+              await _db.saveCourseAssignments(c.id, assigns);
+              if (eclass.lastAssignmentsStatusFailures > 0) {
+                perCourseFailures++;
+              }
+            } catch (perCourseErr) {
               perCourseFailures++;
+              if (EclassService.isConnectionError(perCourseErr)) {
+                isOffline = true;
+                hitConnectionError = true;
+                AppLogger.instance.warn(
+                  'ECLASS',
+                  'Per-course assignment sync aborted: host unreachable: $perCourseErr',
+                );
+                break;
+              }
+              AppLogger.instance.error(
+                'ECLASS',
+                'Per-course assignment sync failed for ${c.id}',
+                perCourseErr,
+              );
             }
-          } catch (perCourseErr) {
-            perCourseFailures++;
-            AppLogger.instance.error(
-              'ECLASS',
-              'Per-course assignment sync failed for ${c.id}',
-              perCourseErr,
-            );
           }
+          if (!hitConnectionError) {
+            isOffline = false;
+          }
+          syncClean = perCourseFailures == 0;
         }
-        syncClean = perCourseFailures == 0;
       }
 
       if (syncClean) {
@@ -731,7 +763,11 @@ class AppState extends ChangeNotifier {
       await _rescheduleDeadlineReminders();
       await _updateLastSync();
       await UpdateService.refreshHomeWidgets();
+      isOffline = false;
     } catch (e) {
+      if (EclassService.isConnectionError(e)) {
+        isOffline = true;
+      }
       lastError = e.toString();
       AppLogger.instance.error('ECLASS', 'syncCourseAssignments failed', e);
     } finally {
@@ -745,6 +781,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       await syncCourses(silent: true);
+      if (isOffline) return;
       for (final c in visibleCourses) {
         await syncCourseDetails(c);
       }
@@ -786,6 +823,7 @@ class AppState extends ChangeNotifier {
     try {
       final data = await _ins.fetchGradesAndTranscript(creds.studentId, pw);
       if (data != null) {
+        isOffline = false;
         insData = data;
         await _db.saveInsData(data);
 
@@ -819,6 +857,9 @@ class AppState extends ChangeNotifier {
       AppLogger.instance.error('INS', 'INS rejected request', e.message);
       return false;
     } catch (e) {
+      if (EclassService.isConnectionError(e)) {
+        isOffline = true;
+      }
       insError = e.toString();
       AppLogger.instance.error('INS', 'syncIns failed', e);
       return false;
@@ -843,11 +884,15 @@ class AppState extends ChangeNotifier {
       await autoDetectTimetableGroupIfNeeded();
       await _rescheduleClassReminders();
       await UpdateService.refreshHomeWidgets();
+      isOffline = false;
       AppLogger.instance.info(
         'TIMETABLE',
         'Synced ${entries.length} timetable entries',
       );
     } catch (e) {
+      if (EclassService.isConnectionError(e)) {
+        isOffline = true;
+      }
       AppLogger.instance.error('TIMETABLE', 'syncTimetable failed', e);
     } finally {
       isTimetableLoading = false;

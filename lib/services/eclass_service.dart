@@ -64,6 +64,15 @@ class EclassService {
   final List<String> _currentCourseRawHints = [];
   int lastAssignmentsStatusFailures = 0;
 
+  static bool isConnectionError(Object error) {
+    if (error is SocketException) return true;
+    if (error is DioException) {
+      return error.type == DioExceptionType.connectionError ||
+          error.error is SocketException;
+    }
+    return false;
+  }
+
   EclassService({Dio? dio}) {
     _cookieJar = CookieJar();
     if (dio != null) {
@@ -1850,6 +1859,7 @@ class EclassService {
         cachedById: cachedById,
       );
     } catch (e) {
+      if (isConnectionError(e)) rethrow;
       AppLogger.instance.warn(
         'ECLASS',
         'getAssignmentsViaApi failed for course $courseId, using HTML fallback: $e',
