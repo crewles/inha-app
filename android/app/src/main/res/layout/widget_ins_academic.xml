@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_card"
+    android:clipToOutline="true">
 
     <LinearLayout
         android:id="@+id/widget_root"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/widget_bg_card"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:padding="16dp">
 
-        <!-- Top Row: Cap Squircle + INS GPA + Course Count Pill -->
+        <!-- Top Row: Tonal Circle + INS GPA + Courses Chip -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -19,13 +21,13 @@
             android:orientation="horizontal">
 
             <FrameLayout
-                android:layout_width="26dp"
-                android:layout_height="26dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:background="@drawable/widget_icon_squircle">
 
                 <ImageView
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_widget_school" />
@@ -35,32 +37,32 @@
                 android:id="@+id/tv_overline"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="7dp"
+                android:layout_marginStart="8dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="INS GPA"
-                android:textColor="@color/widget_text_muted"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_surface_variant"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/tv_courses"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_pill_primary"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="8dp"
+                android:paddingStart="9dp"
                 android:paddingTop="4dp"
-                android:paddingEnd="8dp"
+                android:paddingEnd="9dp"
                 android:paddingBottom="4dp"
                 android:text="7 courses"
-                android:textColor="@color/widget_pill_primary_fg"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_primary_container"
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <FrameLayout
@@ -68,7 +70,7 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <!-- Center Hero GPA -->
+        <!-- Center Expressive GPA -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -79,25 +81,26 @@
                 android:id="@+id/tv_gpa"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="3.96"
                 android:textColor="@color/widget_primary"
-                android:textSize="32sp"
+                android:textSize="36sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tv_scale"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:layout_marginBottom="4dp"
+                android:layout_marginStart="5dp"
+                android:layout_marginBottom="5dp"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="/ 4.5"
-                android:textColor="@color/widget_text_muted"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_surface_variant"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <FrameLayout
@@ -105,7 +108,7 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <!-- Bottom Footer: Credits + Rounded Progress Bar -->
+        <!-- Bottom Footer: Credits + Material 3 Rounded Progress Bar -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -118,30 +121,31 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Credits"
-                android:textColor="@color/widget_text_muted"
-                android:textSize="11sp" />
+                android:textColor="@color/widget_on_surface_variant"
+                android:textSize="11.5sp" />
 
             <TextView
                 android:id="@+id/tv_credits_value"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="96 / 96"
-                android:textColor="@color/widget_text"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_surface"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <ProgressBar
             android:id="@+id/pb_gpa"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="6dp"
+            android:layout_height="8dp"
+            android:layout_marginTop="7dp"
             android:max="450"
             android:progress="396"
             android:progressDrawable="@drawable/widget_progress_bar" />

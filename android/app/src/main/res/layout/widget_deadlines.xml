@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_card"
+    android:clipToOutline="true">
 
     <LinearLayout
         android:id="@+id/widget_root"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/widget_bg_card"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:padding="16dp">
 
-        <!-- Header -->
+        <!-- Material 3 Header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -20,14 +22,14 @@
 
             <FrameLayout
                 android:id="@+id/icon_box"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:background="@drawable/widget_icon_squircle">
 
                 <ImageView
                     android:id="@+id/iv_icon"
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_widget_tasks" />
@@ -37,60 +39,83 @@
                 android:id="@+id/tv_header"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
+                android:layout_marginStart="12dp"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Deadlines"
-                android:textColor="@color/widget_text"
-                android:textSize="14.5sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_surface"
+                android:textSize="16.5sp" />
 
             <TextView
                 android:id="@+id/tv_pending_pill"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_pill_error"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="10dp"
-                android:paddingTop="5dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="5dp"
+                android:paddingStart="12dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="6dp"
                 android:text="3 due"
                 android:textColor="@color/widget_pill_error_fg"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textSize="11.5sp" />
         </LinearLayout>
 
-        <!-- Empty State -->
+        <!-- Material 3 Empty State -->
         <LinearLayout
             android:id="@+id/empty_container"
             android:layout_width="match_parent"
             android:layout_height="0dp"
+            android:layout_marginTop="12dp"
             android:layout_weight="1"
+            android:background="@drawable/widget_bg_row"
             android:gravity="center"
-            android:orientation="horizontal"
+            android:orientation="vertical"
+            android:padding="16dp"
             android:visibility="gone">
 
-            <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_check" />
+            <FrameLayout
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:background="@drawable/widget_icon_circle_ok">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_check" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/tv_empty"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="All caught up"
-                android:textColor="@color/widget_text_muted"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_surface"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tv_empty_sub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="No pending assignments"
+                android:textColor="@color/widget_on_surface_variant"
+                android:textSize="11.5sp" />
         </LinearLayout>
 
         <!-- Row 1 -->
@@ -98,27 +123,27 @@
             android:id="@+id/row_1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="12dp"
             android:background="@drawable/widget_bg_row"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp">
 
             <ImageView
                 android:id="@+id/row_1_bar"
                 android:layout_width="4dp"
-                android:layout_height="26dp"
+                android:layout_height="28dp"
                 android:contentDescription="@null"
                 android:src="@drawable/widget_bar_urgent" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
-                android:layout_marginEnd="8dp"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -127,12 +152,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Lab 05: Process Signals"
-                    android:textColor="@color/widget_text"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/widget_on_surface"
+                    android:textSize="13.5sp" />
 
                 <TextView
                     android:id="@+id/row_1_course"
@@ -140,11 +165,12 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Operating Systems"
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <TextView
@@ -152,16 +178,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_due_pill_urgent"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="9dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="9dp"
-                android:paddingBottom="4dp"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
                 android:text="Today"
                 android:textColor="@color/widget_due_urgent_fg"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- Row 2 -->
@@ -169,27 +195,27 @@
             android:id="@+id/row_2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/widget_bg_row"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp">
 
             <ImageView
                 android:id="@+id/row_2_bar"
                 android:layout_width="4dp"
-                android:layout_height="26dp"
+                android:layout_height="28dp"
                 android:contentDescription="@null"
                 android:src="@drawable/widget_bar_soon" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
-                android:layout_marginEnd="8dp"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -198,12 +224,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Assignment 4: Red-Black Trees"
-                    android:textColor="@color/widget_text"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/widget_on_surface"
+                    android:textSize="13.5sp" />
 
                 <TextView
                     android:id="@+id/row_2_course"
@@ -211,11 +237,12 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Data Structures &amp; Algorithms"
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <TextView
@@ -223,16 +250,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_due_pill_soon"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="9dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="9dp"
-                android:paddingBottom="4dp"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
                 android:text="2d"
                 android:textColor="@color/widget_due_soon_fg"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- Row 3 -->
@@ -240,27 +267,27 @@
             android:id="@+id/row_3"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/widget_bg_row"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp">
 
             <ImageView
                 android:id="@+id/row_3_bar"
                 android:layout_width="4dp"
-                android:layout_height="26dp"
+                android:layout_height="28dp"
                 android:contentDescription="@null"
                 android:src="@drawable/widget_bar_normal" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="9dp"
-                android:layout_marginEnd="8dp"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -269,12 +296,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Network Topology Report"
-                    android:textColor="@color/widget_text"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/widget_on_surface"
+                    android:textSize="13.5sp" />
 
                 <TextView
                     android:id="@+id/row_3_course"
@@ -282,11 +309,12 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Computer Networks"
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <TextView
@@ -294,16 +322,104 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_due_pill_normal"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="9dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="9dp"
-                android:paddingBottom="4dp"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
                 android:text="Nov 28"
                 android:textColor="@color/widget_due_normal_fg"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
+                android:textSize="11sp" />
         </LinearLayout>
+
+        <!-- Row 4 (shown when resized taller) -->
+        <LinearLayout
+            android:id="@+id/row_4"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/widget_bg_row"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/row_4_bar"
+                android:layout_width="4dp"
+                android:layout_height="28dp"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_bar_normal" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/row_4_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Database Schema Design"
+                    android:textColor="@color/widget_on_surface"
+                    android:textSize="13.5sp" />
+
+                <TextView
+                    android:id="@+id/row_4_course"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Database Systems"
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/row_4_due"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_due_pill_normal"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
+                android:text="Dec 04"
+                android:textColor="@color/widget_due_normal_fg"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- Overflow caption -->
+        <TextView
+            android:id="@+id/tv_more"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="+2 more"
+            android:textColor="@color/widget_on_surface_variant"
+            android:textSize="11sp"
+            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

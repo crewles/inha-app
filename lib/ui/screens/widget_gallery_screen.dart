@@ -9,11 +9,11 @@ import '../widgets/app_haptics.dart';
 import '../widgets/expressive_widgets.dart';
 
 /// Exact 1:1 mirror of `android/app/src/main/res/values/colors.xml`
-/// and `android/app/src/main/res/values-night/colors.xml`.
+/// and `android/app/src/main/res/values-night/colors.xml` (Material 3 / Material You).
 class _WidgetPalette {
   final Color bg;
   final Color rowBg;
-  final Color border;
+  final Color rowActiveBg;
   final Color text;
   final Color muted;
   final Color primary;
@@ -40,16 +40,18 @@ class _WidgetPalette {
   final Color dueNormalFg;
   final Color progressTrack;
   final Color progressFill;
-  final Color heroStart;
-  final Color heroCenter;
-  final Color heroEnd;
+  final Color heroBg;
+  final Color heroFg;
+  final Color heroFgMuted;
+  final Color heroChipBg;
+  final Color heroChipFg;
   final List<Color> wallpaperFrame;
   final Color wallpaperBorder;
 
   const _WidgetPalette({
     required this.bg,
     required this.rowBg,
-    required this.border,
+    required this.rowActiveBg,
     required this.text,
     required this.muted,
     required this.primary,
@@ -76,83 +78,89 @@ class _WidgetPalette {
     required this.dueNormalFg,
     required this.progressTrack,
     required this.progressFill,
-    required this.heroStart,
-    required this.heroCenter,
-    required this.heroEnd,
+    required this.heroBg,
+    required this.heroFg,
+    required this.heroFgMuted,
+    required this.heroChipBg,
+    required this.heroChipFg,
     required this.wallpaperFrame,
     required this.wallpaperBorder,
   });
 
   static const light = _WidgetPalette(
-    bg: Color(0xFFF3F5FF),
+    bg: Color(0xFFEEF1FA),
     rowBg: Color(0xFFFFFFFF),
-    border: Color(0xFFDCE3FA),
-    text: Color(0xFF131B2E),
-    muted: Color(0xFF5B6278),
-    primary: Color(0xFF0037B0),
+    rowActiveBg: Color(0xFFDCE2FF),
+    text: Color(0xFF141B2C),
+    muted: Color(0xFF545D73),
+    primary: Color(0xFF1D4ED8),
     primaryAccent: Color(0xFF1D4ED8),
-    barInactive: Color(0xFFC4CCF0),
-    iconBg: Color(0xFFDCE4FF),
-    iconFg: Color(0xFF0037B0),
-    pillPrimaryBg: Color(0xFFDCE4FF),
-    pillPrimaryFg: Color(0xFF0037B0),
-    pillRoomBg: Color(0xFFEAF0FF),
-    pillRoomFg: Color(0xFF163B99),
-    pillErrorBg: Color(0xFFFFE4E6),
-    pillErrorFg: Color(0xFFBE123C),
-    pillOkBg: Color(0xFFDCFCE7),
-    pillOkFg: Color(0xFF15803D),
-    barUrgent: Color(0xFFDC2626),
-    dueUrgentBg: Color(0xFFFEE2E2),
-    dueUrgentFg: Color(0xFFB91C1C),
-    barSoon: Color(0xFFD97706),
-    dueSoonBg: Color(0xFFFEF3C7),
-    dueSoonFg: Color(0xFFB45309),
-    barNormal: Color(0xFF16A34A),
-    dueNormalBg: Color(0xFFDCFCE7),
-    dueNormalFg: Color(0xFF15803D),
-    progressTrack: Color(0xFFD8E1FB),
+    barInactive: Color(0xFFB8C4E6),
+    iconBg: Color(0xFFDCE2FF),
+    iconFg: Color(0xFF00164F),
+    pillPrimaryBg: Color(0xFFDCE2FF),
+    pillPrimaryFg: Color(0xFF00164F),
+    pillRoomBg: Color(0xFFE0E7FA),
+    pillRoomFg: Color(0xFF1E2E52),
+    pillErrorBg: Color(0xFFFFDAD6),
+    pillErrorFg: Color(0xFF93000A),
+    pillOkBg: Color(0xFFD1F5DC),
+    pillOkFg: Color(0xFF0F5132),
+    barUrgent: Color(0xFFBA1A1A),
+    dueUrgentBg: Color(0xFFFFDAD6),
+    dueUrgentFg: Color(0xFF93000A),
+    barSoon: Color(0xFFB45309),
+    dueSoonBg: Color(0xFFFFE8C2),
+    dueSoonFg: Color(0xFF6E3600),
+    barNormal: Color(0xFF15803D),
+    dueNormalBg: Color(0xFFD1F5DC),
+    dueNormalFg: Color(0xFF0F5132),
+    progressTrack: Color(0xFFD5DDF2),
     progressFill: Color(0xFF1D4ED8),
-    heroStart: Color(0xFF0037B0),
-    heroCenter: Color(0xFF1D4ED8),
-    heroEnd: Color(0xFF026AA7),
+    heroBg: Color(0xFFDCE2FF),
+    heroFg: Color(0xFF00164F),
+    heroFgMuted: Color(0xFF2D4278),
+    heroChipBg: Color(0xFFFFFFFF),
+    heroChipFg: Color(0xFF1D4ED8),
     wallpaperFrame: [Color(0xFFE4EAFA), Color(0xFFD6E0FA)],
     wallpaperBorder: Color(0xFFCAD5F5),
   );
 
   static const dark = _WidgetPalette(
-    bg: Color(0xFF141A29),
-    rowBg: Color(0xFF1E263B),
-    border: Color(0xFF2C3652),
-    text: Color(0xFFEEF1FF),
-    muted: Color(0xFF9BA5C0),
-    primary: Color(0xFFB7C4FF),
-    primaryAccent: Color(0xFF6D94FF),
-    barInactive: Color(0xFF384569),
-    iconBg: Color(0xFF24345E),
-    iconFg: Color(0xFFB7C4FF),
-    pillPrimaryBg: Color(0xFF24345E),
-    pillPrimaryFg: Color(0xFFDCE4FF),
-    pillRoomBg: Color(0xFF253357),
-    pillRoomFg: Color(0xFFC7D4FF),
-    pillErrorBg: Color(0xFF5E1B26),
-    pillErrorFg: Color(0xFFFFD6DC),
-    pillOkBg: Color(0xFF153D29),
-    pillOkFg: Color(0xFF86EFAC),
-    barUrgent: Color(0xFFF87171),
-    dueUrgentBg: Color(0xFF4C1D24),
-    dueUrgentFg: Color(0xFFFCA5A5),
+    bg: Color(0xFF1A1F2E),
+    rowBg: Color(0xFF252B3D),
+    rowActiveBg: Color(0xFF1F356E),
+    text: Color(0xFFEDF0FA),
+    muted: Color(0xFFA9B2C9),
+    primary: Color(0xFFB4C5FF),
+    primaryAccent: Color(0xFFB4C5FF),
+    barInactive: Color(0xFF444F6B),
+    iconBg: Color(0xFF1F356E),
+    iconFg: Color(0xFFDCE2FF),
+    pillPrimaryBg: Color(0xFF1F356E),
+    pillPrimaryFg: Color(0xFFDCE2FF),
+    pillRoomBg: Color(0xFF2D364E),
+    pillRoomFg: Color(0xFFD5DDF5),
+    pillErrorBg: Color(0xFF5C1921),
+    pillErrorFg: Color(0xFFFFDAD6),
+    pillOkBg: Color(0xFF143E27),
+    pillOkFg: Color(0xFFA6F0BE),
+    barUrgent: Color(0xFFFFB4AB),
+    dueUrgentBg: Color(0xFF5C1921),
+    dueUrgentFg: Color(0xFFFFDAD6),
     barSoon: Color(0xFFFBBF24),
-    dueSoonBg: Color(0xFF473215),
-    dueSoonFg: Color(0xFFFDE68A),
-    barNormal: Color(0xFF4ADE80),
-    dueNormalBg: Color(0xFF143A26),
-    dueNormalFg: Color(0xFF86EFAC),
-    progressTrack: Color(0xFF273250),
-    progressFill: Color(0xFF6D94FF),
-    heroStart: Color(0xFF17254D),
-    heroCenter: Color(0xFF1E3A7A),
-    heroEnd: Color(0xFF17537A),
+    dueSoonBg: Color(0xFF4A2F0B),
+    dueSoonFg: Color(0xFFFFE0B2),
+    barNormal: Color(0xFF6EE79A),
+    dueNormalBg: Color(0xFF143E27),
+    dueNormalFg: Color(0xFFA6F0BE),
+    progressTrack: Color(0xFF31394F),
+    progressFill: Color(0xFFB4C5FF),
+    heroBg: Color(0xFF1F356E),
+    heroFg: Color(0xFFEDF0FF),
+    heroFgMuted: Color(0xFFB8C7F0),
+    heroChipBg: Color(0xFF314988),
+    heroChipFg: Color(0xFFEDF0FF),
     wallpaperFrame: [Color(0xFF0A0F1C), Color(0xFF121A30)],
     wallpaperBorder: Color(0xFF232C44),
   );
@@ -251,11 +259,10 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: minHeight),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: palette.bg,
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: palette.border, width: 1),
         ),
         child: child,
       ),
@@ -266,15 +273,15 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
     required Color bg,
     required Color fg,
     required IconData icon,
-    double size = 30,
-    double iconSize = 15,
+    double size = 36,
+    double iconSize = 18,
   }) {
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(10),
+        shape: BoxShape.circle,
       ),
       child: Icon(icon, size: iconSize, color: fg),
     );
@@ -516,181 +523,153 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
         : (next.$1.teachers.isNotEmpty ? next.$1.teachers.first : '');
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 152),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                palette.heroStart,
-                palette.heroCenter,
-                palette.heroEnd,
+      constraints: const BoxConstraints(minHeight: 156),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: palette.heroBg,
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(10, 5, 12, 5),
+                  decoration: BoxDecoration(
+                    color: palette.heroChipBg,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.access_time_rounded,
+                        size: 14,
+                        color: palette.heroChipFg,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        badgeText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: palette.heroChipFg,
+                          fontSize: 11.5,
+                          height: 1.0,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                if (next != null)
+                  Text(
+                    '${next.$1.periodStart} – ${next.$1.periodEnd}',
+                    style: TextStyle(
+                      color: palette.heroFg,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
               ],
             ),
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: const Color(0x22FFFFFF), width: 1),
-          ),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: const Alignment(0.76, -0.72),
-                      radius: 0.9,
-                      colors: const [Color(0x24FFFFFF), Color(0x00FFFFFF)],
+            const SizedBox(height: 16),
+            Text(
+              s.widgetNextLectureOverline,
+              maxLines: 1,
+              style: TextStyle(
+                color: palette.heroFgMuted,
+                fontSize: 10.5,
+                letterSpacing: 0.8,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subjectText,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: palette.heroFg,
+                fontSize: 19,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                if (roomText.isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(9, 5, 10, 5),
+                    decoration: BoxDecoration(
+                      color: palette.heroChipBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 13,
+                          color: palette.heroChipFg,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          roomText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: palette.heroChipFg,
+                            fontSize: 11.5,
+                            height: 1.0,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Text(
+                    teacherText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: palette.heroFgMuted,
+                      fontSize: 12,
                     ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(10, 4, 11, 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0x2BFFFFFF),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.access_time_rounded,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                badgeText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  height: 1.0,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Spacer(),
-                        if (next != null)
-                          Text(
-                            '${next.$1.periodStart} – ${next.$1.periodEnd}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                      ],
+                if (group.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: palette.heroChipBg,
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      s.widgetNextLectureOverline,
+                    child: Text(
+                      group,
                       maxLines: 1,
-                      style: const TextStyle(
-                        color: Color(0xBFE8F0FF),
-                        fontSize: 10,
-                        letterSpacing: 0.8,
-                        fontWeight: FontWeight.w700,
+                      style: TextStyle(
+                        color: palette.heroChipFg,
+                        fontSize: 11,
+                        height: 1.0,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subjectText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        if (roomText.isNotEmpty) ...[
-                          Container(
-                            padding: const EdgeInsets.fromLTRB(8, 4, 9, 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0x2BFFFFFF),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.location_on_outlined,
-                                  size: 12,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  roomText,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    height: 1.0,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Expanded(
-                          child: Text(
-                            teacherText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFFDCE6FF),
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ),
-                        if (group.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0x2BFFFFFF),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              group,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                color: Color(0xFFEEF4FF),
-                                fontSize: 10.5,
-                                height: 1.0,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -761,122 +740,155 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
             ],
           ),
           if (todayLessons.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 34),
-              child: Center(
-                child: Text(
-                  group.isEmpty ? s.noGroupSelected : s.noLessonsToday,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: palette.muted,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              decoration: BoxDecoration(
+                color: palette.rowBg,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _squircleBadge(
+                    bg: palette.iconBg,
+                    fg: palette.iconFg,
+                    icon: Icons.calendar_today_rounded,
+                    size: 38,
+                    iconSize: 18,
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  Text(
+                    group.isEmpty ? s.noGroupSelected : s.noLessonsToday,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: palette.text,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    group.isEmpty
+                        ? (s.isRu ? 'Нажмите, чтобы открыть приложение' : 'Tap to open app')
+                        : (s.isRu ? 'Отдыхайте — день свободен' : 'Enjoy your free day'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: palette.muted,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
               ),
             )
           else ...[
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             for (final lesson in todayLessons.take(4)) ...[
-              Container(
-                margin: const EdgeInsets.only(top: 7),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: palette.rowBg,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 4,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: (next != null &&
-                                next.$2 == todayCode &&
-                                lesson.periodStart == next.$1.periodStart &&
-                                lesson.subject == next.$1.subject)
-                            ? palette.primaryAccent
-                            : palette.barInactive,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
+              Builder(
+                builder: (_) {
+                  final isNextToday = next != null &&
+                      next.$2 == todayCode &&
+                      lesson.periodStart == next.$1.periodStart &&
+                      lesson.subject == next.$1.subject;
+                  return Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: isNextToday ? palette.rowActiveBg : palette.rowBg,
+                      borderRadius: BorderRadius.circular(18),
                     ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 42,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            lesson.periodStart,
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: palette.primary,
-                              fontSize: 12,
-                              height: 1.0,
-                              fontWeight: FontWeight.w800,
-                            ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 4,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: isNextToday
+                                ? palette.primaryAccent
+                                : palette.barInactive,
+                            borderRadius: BorderRadius.circular(99),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            lesson.periodEnd,
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: palette.muted,
-                              fontSize: 10,
-                              height: 1.0,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            lesson.subject,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: palette.text,
-                              fontSize: 12.5,
-                              height: 1.1,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (lesson.teachers.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              lesson.teachers.first,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: palette.muted,
-                                fontSize: 10.5,
-                                height: 1.0,
+                        ),
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 44,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                lesson.periodStart,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: palette.primary,
+                                  fontSize: 12.5,
+                                  height: 1.0,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 2),
+                              Text(
+                                lesson.periodEnd,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: palette.muted,
+                                  fontSize: 10.5,
+                                  height: 1.0,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                lesson.subject,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: palette.text,
+                                  fontSize: 13.5,
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (lesson.teachers.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  lesson.teachers.first,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: palette.muted,
+                                    fontSize: 11,
+                                    height: 1.0,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (lesson.classrooms.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          _pill(
+                            label: TimetableService.cleanClassroomName(
+                                lesson.classrooms.first),
+                            bg: palette.pillRoomBg,
+                            fg: palette.pillRoomFg,
+                            fontSize: 11,
+                            radius: 999,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
-                    if (lesson.classrooms.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      _pill(
-                        label: TimetableService.cleanClassroomName(
-                            lesson.classrooms.first),
-                        bg: palette.pillRoomBg,
-                        fg: palette.pillRoomFg,
-                        fontSize: 10.5,
-                        radius: 10,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                      ),
-                    ],
-                  ],
-                ),
+                  );
+                },
               ),
             ],
           ],
@@ -904,10 +916,10 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                 bg: palette.iconBg,
                 fg: palette.iconFg,
                 icon: Icons.school_rounded,
-                size: 26,
-                iconSize: 14,
+                size: 32,
+                iconSize: 16,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'INS GPA',
@@ -915,8 +927,8 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: palette.muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -925,9 +937,9 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                 label: s.widgetCoursesPlural(courseCount),
                 bg: palette.pillPrimaryBg,
                 fg: palette.pillPrimaryFg,
-                fontSize: 10,
+                fontSize: 10.5,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               ),
             ],
           ),
@@ -943,18 +955,18 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                   gpa.isEmpty ? '—' : gpa,
                   style: TextStyle(
                     color: palette.primary,
-                    fontSize: 32,
+                    fontSize: 36,
                     height: 1.0,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 5),
                 Text(
                   '/ 4.5',
                   style: TextStyle(
                     color: palette.muted,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -970,7 +982,7 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: palette.muted,
-                    fontSize: 11,
+                    fontSize: 11.5,
                   ),
                 ),
               ),
@@ -978,18 +990,18 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                 creditsValue,
                 style: TextStyle(
                   color: palette.text,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 7),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
             child: LinearProgressIndicator(
               value: gpaRatio,
-              minHeight: 6,
+              minHeight: 8,
               backgroundColor: palette.progressTrack,
               valueColor: AlwaysStoppedAnimation<Color>(palette.progressFill),
             ),
@@ -1043,30 +1055,46 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
             ],
           ),
           if (!hasDue)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 30),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              decoration: BoxDecoration(
+                color: palette.rowBg,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.check_circle_rounded,
-                    size: 18,
-                    color: palette.pillOkFg,
+                  _squircleBadge(
+                    bg: palette.pillOkBg,
+                    fg: palette.pillOkFg,
+                    icon: Icons.check_circle_rounded,
+                    size: 38,
+                    iconSize: 20,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(height: 10),
                   Text(
                     s.allCaughtUp,
                     style: TextStyle(
+                      color: palette.text,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    s.isRu ? 'Активных дедлайнов нет' : 'No pending assignments',
+                    style: TextStyle(
                       color: palette.muted,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 11.5,
                     ),
                   ),
                 ],
               ),
             )
           else ...[
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             for (final a in pending.take(3)) ...[
               Builder(
                 builder: (_) {
@@ -1087,24 +1115,24 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                       _formatShortDue(a.dueTimestamp, a.due, s);
 
                   return Container(
-                    margin: const EdgeInsets.only(top: 7),
+                    margin: const EdgeInsets.only(top: 8),
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 8),
+                        horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
                       color: palette.rowBg,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                     child: Row(
                       children: [
                         Container(
                           width: 4,
-                          height: 26,
+                          height: 28,
                           decoration: BoxDecoration(
                             color: barColor,
                             borderRadius: BorderRadius.circular(99),
                           ),
                         ),
-                        const SizedBox(width: 9),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1115,9 +1143,9 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: palette.text,
-                                  fontSize: 12.5,
+                                  fontSize: 13.5,
                                   height: 1.1,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                               if (a.courseName.isNotEmpty) ...[
@@ -1128,7 +1156,7 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: palette.muted,
-                                    fontSize: 10.5,
+                                    fontSize: 11,
                                     height: 1.0,
                                   ),
                                 ),
@@ -1137,20 +1165,35 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                           ),
                         ),
                         if (dueLabel.isNotEmpty) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 10),
                           _pill(
                             label: dueLabel,
                             bg: dueBg,
                             fg: dueFg,
-                            fontSize: 10.5,
+                            fontSize: 11,
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 4),
+                                horizontal: 10, vertical: 5),
                           ),
                         ],
                       ],
                     ),
                   );
                 },
+              ),
+            ],
+            if (pending.length > 3) ...[
+              const SizedBox(height: 8),
+              Center(
+                child: Text(
+                  s.isRu
+                      ? '+${pending.length - 3} ещё'
+                      : '+${pending.length - 3} more',
+                  style: TextStyle(
+                    color: palette.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ],

@@ -1,35 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg">#141A29</color>
-    <color name="widget_row_bg">#1E263B</color>
-    <color name="widget_border">#2C3652</color>
-    <color name="widget_text">#EEF1FF</color>
-    <color name="widget_text_muted">#9BA5C0</color>
-    <color name="widget_primary">#B7C4FF</color>
-    <color name="widget_primary_accent">#6D94FF</color>
-    <color name="widget_bar_inactive">#384569</color>
-    <color name="widget_icon_bg">#24345E</color>
-    <color name="widget_icon_fg">#B7C4FF</color>
-    <color name="widget_pill_primary_bg">#24345E</color>
-    <color name="widget_pill_primary_fg">#DCE4FF</color>
-    <color name="widget_pill_room_bg">#253357</color>
-    <color name="widget_pill_room_fg">#C7D4FF</color>
-    <color name="widget_pill_error_bg">#5E1B26</color>
-    <color name="widget_pill_error_fg">#FFD6DC</color>
-    <color name="widget_pill_ok_bg">#153D29</color>
-    <color name="widget_pill_ok_fg">#86EFAC</color>
-    <color name="widget_bar_urgent">#F87171</color>
-    <color name="widget_due_urgent_bg">#4C1D24</color>
-    <color name="widget_due_urgent_fg">#FCA5A5</color>
+    <!-- Material 3 Dark Fallback (Android 11 and below) -->
+    <color name="widget_surface">#1A1F2E</color>
+    <color name="widget_surface_card">#252B3D</color>
+    <color name="widget_surface_card_active">#1F356E</color>
+    <color name="widget_on_surface">#EDF0FA</color>
+    <color name="widget_on_surface_variant">#A9B2C9</color>
+
+    <color name="widget_primary">#B4C5FF</color>
+    <color name="widget_on_primary">#002A78</color>
+    <color name="widget_primary_container">#1F356E</color>
+    <color name="widget_on_primary_container">#DCE2FF</color>
+
+    <color name="widget_secondary_container">#2D364E</color>
+    <color name="widget_on_secondary_container">#D5DDF5</color>
+
+    <color name="widget_hero_bg">#1F356E</color>
+    <color name="widget_hero_fg">#EDF0FF</color>
+    <color name="widget_hero_fg_muted">#B8C7F0</color>
+    <color name="widget_hero_chip_bg">#314988</color>
+    <color name="widget_hero_chip_fg">#EDF0FF</color>
+
+    <color name="widget_bar_active">#B4C5FF</color>
+    <color name="widget_bar_inactive">#444F6B</color>
+
+    <!-- Semantic status containers (Material 3 Dark) -->
+    <color name="widget_pill_error_bg">#5C1921</color>
+    <color name="widget_pill_error_fg">#FFDAD6</color>
+    <color name="widget_pill_ok_bg">#143E27</color>
+    <color name="widget_pill_ok_fg">#A6F0BE</color>
+
+    <color name="widget_bar_urgent">#FFB4AB</color>
+    <color name="widget_due_urgent_bg">#5C1921</color>
+    <color name="widget_due_urgent_fg">#FFDAD6</color>
+
     <color name="widget_bar_soon">#FBBF24</color>
-    <color name="widget_due_soon_bg">#473215</color>
-    <color name="widget_due_soon_fg">#FDE68A</color>
-    <color name="widget_bar_normal">#4ADE80</color>
-    <color name="widget_due_normal_bg">#143A26</color>
-    <color name="widget_due_normal_fg">#86EFAC</color>
-    <color name="widget_progress_track">#273250</color>
-    <color name="widget_progress_fill">#6D94FF</color>
-    <color name="widget_hero_start">#17254D</color>
-    <color name="widget_hero_center">#1E3A7A</color>
-    <color name="widget_hero_end">#17537A</color>
+    <color name="widget_due_soon_bg">#4A2F0B</color>
+    <color name="widget_due_soon_fg">#FFE0B2</color>
+
+    <color name="widget_bar_normal">#6EE79A</color>
+    <color name="widget_due_normal_bg">#143E27</color>
+    <color name="widget_due_normal_fg">#A6F0BE</color>
+
+    <color name="widget_progress_track">#31394F</color>
+    <color name="widget_progress_fill">#B4C5FF</color>
 </resources>

@@ -68,7 +68,12 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
 
         private fun maxRowsForOptions(options: Bundle?): Int {
             val maxH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
-            return if (maxH in 1..205) 3 else 4
+            return when {
+                maxH in 1..140 -> 1
+                maxH in 141..195 -> 2
+                maxH in 196..255 -> 3
+                else -> 4
+            }
         }
 
         private fun buildViews(context: Context, snap: WidgetSnapshot, maxRows: Int): RemoteViews {
@@ -110,6 +115,14 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
                         if (snap.isRu) "Сегодня пар нет" else "No classes today"
                     }
                 )
+                views.setTextViewText(
+                    R.id.tv_empty_sub,
+                    if (snap.group.isEmpty()) {
+                        if (snap.isRu) "Нажмите, чтобы открыть приложение" else "Tap to open app"
+                    } else {
+                        if (snap.isRu) "Отдыхайте — день свободен" else "Enjoy your free day"
+                    }
+                )
                 for (rId in rowIds) {
                     views.setViewVisibility(rId, View.GONE)
                 }
@@ -128,6 +141,11 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
                         l.subject == snap.nextLesson.subject
 
                     views.setViewVisibility(rowIds[i], View.VISIBLE)
+                    views.setInt(
+                        rowIds[i],
+                        "setBackgroundResource",
+                        if (isNextToday) R.drawable.widget_bg_row_active else R.drawable.widget_bg_row
+                    )
                     views.setImageViewResource(
                         barIds[i],
                         if (isNextToday) R.drawable.widget_bar_active else R.drawable.widget_bar_inactive

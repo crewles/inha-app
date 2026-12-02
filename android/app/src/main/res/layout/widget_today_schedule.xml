@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_card"
+    android:clipToOutline="true">
 
     <LinearLayout
         android:id="@+id/widget_root"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/widget_bg_card"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:padding="16dp">
 
-        <!-- Header -->
+        <!-- Material 3 Header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -19,13 +21,13 @@
             android:orientation="horizontal">
 
             <FrameLayout
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:background="@drawable/widget_icon_squircle">
 
                 <ImageView
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_widget_calendar" />
@@ -34,7 +36,7 @@
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="12dp"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
@@ -44,12 +46,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Wednesday"
-                    android:textColor="@color/widget_text"
-                    android:textSize="14.5sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/widget_on_surface"
+                    android:textSize="16.5sp" />
 
                 <TextView
                     android:id="@+id/tv_group"
@@ -57,11 +59,12 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="SOCIE 22-01"
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="11sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="11.5sp" />
             </LinearLayout>
 
             <TextView
@@ -69,37 +72,67 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_pill_primary"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="10dp"
-                android:paddingTop="5dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="5dp"
+                android:paddingStart="12dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="6dp"
                 android:text="3 classes"
-                android:textColor="@color/widget_pill_primary_fg"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_primary_container"
+                android:textSize="11.5sp" />
         </LinearLayout>
 
-        <!-- Empty State -->
+        <!-- Material 3 Empty State -->
         <LinearLayout
             android:id="@+id/empty_container"
             android:layout_width="match_parent"
             android:layout_height="0dp"
+            android:layout_marginTop="12dp"
             android:layout_weight="1"
+            android:background="@drawable/widget_bg_row"
             android:gravity="center"
             android:orientation="vertical"
+            android:padding="16dp"
             android:visibility="gone">
+
+            <FrameLayout
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:background="@drawable/widget_icon_squircle">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_calendar" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/tv_empty"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif-medium"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:text="No classes today"
-                android:textColor="@color/widget_text_muted"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_surface"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tv_empty_sub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="Enjoy your free day"
+                android:textColor="@color/widget_on_surface_variant"
+                android:textSize="11.5sp" />
         </LinearLayout>
 
         <!-- Row 1 -->
@@ -107,56 +140,57 @@
             android:id="@+id/row_1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/widget_bg_row"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/widget_bg_row_active"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp">
 
             <ImageView
                 android:id="@+id/row_1_bar"
                 android:layout_width="4dp"
-                android:layout_height="28dp"
+                android:layout_height="30dp"
                 android:contentDescription="@null"
                 android:src="@drawable/widget_bar_active" />
 
             <LinearLayout
-                android:layout_width="42dp"
+                android:layout_width="44dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/row_1_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="09:00"
                     android:textColor="@color/widget_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/row_1_end_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="10:30"
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -165,12 +199,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Data Structures &amp; Algorithms"
-                    android:textColor="@color/widget_text"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/widget_on_surface"
+                    android:textSize="13.5sp" />
 
                 <TextView
                     android:id="@+id/row_1_teacher"
@@ -178,11 +212,12 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Prof. Kim Dong-Hyun"
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <TextView
@@ -190,16 +225,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_pill_room"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
                 android:text="B-201"
-                android:textColor="@color/widget_pill_room_fg"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_secondary_container"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- Row 2 -->
@@ -207,56 +242,57 @@
             android:id="@+id/row_2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/widget_bg_row"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp">
 
             <ImageView
                 android:id="@+id/row_2_bar"
                 android:layout_width="4dp"
-                android:layout_height="28dp"
+                android:layout_height="30dp"
                 android:contentDescription="@null"
                 android:src="@drawable/widget_bar_inactive" />
 
             <LinearLayout
-                android:layout_width="42dp"
+                android:layout_width="44dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/row_2_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="11:00"
                     android:textColor="@color/widget_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/row_2_end_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="12:30"
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -265,12 +301,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Computer Architecture"
-                    android:textColor="@color/widget_text"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/widget_on_surface"
+                    android:textSize="13.5sp" />
 
                 <TextView
                     android:id="@+id/row_2_teacher"
@@ -278,11 +314,12 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Prof. Azizov O."
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <TextView
@@ -290,16 +327,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_pill_room"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
                 android:text="A-304"
-                android:textColor="@color/widget_pill_room_fg"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_secondary_container"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- Row 3 -->
@@ -307,56 +344,57 @@
             android:id="@+id/row_3"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/widget_bg_row"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp">
 
             <ImageView
                 android:id="@+id/row_3_bar"
                 android:layout_width="4dp"
-                android:layout_height="28dp"
+                android:layout_height="30dp"
                 android:contentDescription="@null"
                 android:src="@drawable/widget_bar_inactive" />
 
             <LinearLayout
-                android:layout_width="42dp"
+                android:layout_width="44dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/row_3_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="14:00"
                     android:textColor="@color/widget_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/row_3_end_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="15:30"
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -365,12 +403,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Discrete Mathematics"
-                    android:textColor="@color/widget_text"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/widget_on_surface"
+                    android:textSize="13.5sp" />
 
                 <TextView
                     android:id="@+id/row_3_teacher"
@@ -378,11 +416,12 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Prof. Rakhimov B."
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <TextView
@@ -390,16 +429,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_pill_room"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
                 android:text="C-102"
-                android:textColor="@color/widget_pill_room_fg"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_secondary_container"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- Row 4 -->
@@ -407,56 +446,57 @@
             android:id="@+id/row_4"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="8dp"
             android:background="@drawable/widget_bg_row"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="12dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="10dp">
 
             <ImageView
                 android:id="@+id/row_4_bar"
                 android:layout_width="4dp"
-                android:layout_height="28dp"
+                android:layout_height="30dp"
                 android:contentDescription="@null"
                 android:src="@drawable/widget_bar_inactive" />
 
             <LinearLayout
-                android:layout_width="42dp"
+                android:layout_width="44dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/row_4_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="16:00"
                     android:textColor="@color/widget_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/row_4_end_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="17:30"
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -465,12 +505,12 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Linear Algebra"
-                    android:textColor="@color/widget_text"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/widget_on_surface"
+                    android:textSize="13.5sp" />
 
                 <TextView
                     android:id="@+id/row_4_teacher"
@@ -478,11 +518,12 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="Prof. Kim"
-                    android:textColor="@color/widget_text_muted"
-                    android:textSize="10.5sp" />
+                    android:textColor="@color/widget_on_surface_variant"
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <TextView
@@ -490,16 +531,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_pill_room"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
                 android:text="B-105"
-                android:textColor="@color/widget_pill_room_fg"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_on_secondary_container"
+                android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

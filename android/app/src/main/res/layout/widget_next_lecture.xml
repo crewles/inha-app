@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_hero"
+    android:clipToOutline="true">
 
     <LinearLayout
         android:id="@+id/widget_root"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/widget_bg_hero"
         android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- Top Row: Frosted Status Pill + Time Range -->
+        <!-- Top Row: Material You Countdown Chip + Time Range -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -25,13 +27,13 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="10dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="11dp"
-                android:paddingBottom="4dp">
+                android:paddingTop="5dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="5dp">
 
                 <ImageView
-                    android:layout_width="13dp"
-                    android:layout_height="13dp"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_widget_clock" />
 
@@ -39,14 +41,14 @@
                     android:id="@+id/tv_badge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="5dp"
+                    android:layout_marginStart="6dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="in 25 min"
-                    android:textColor="#FFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/widget_hero_chip_fg"
+                    android:textSize="11.5sp" />
             </LinearLayout>
 
             <FrameLayout
@@ -59,12 +61,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="10:00 – 11:30"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_hero_fg"
+                android:textSize="13.5sp" />
         </LinearLayout>
 
         <FrameLayout
@@ -72,38 +74,38 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <!-- Center: Overline + Subject Title -->
+        <!-- Center: Overline + Expressive Subject Title -->
         <TextView
             android:id="@+id/tv_overline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
             android:letterSpacing="0.08"
             android:maxLines="1"
             android:text="NEXT LECTURE"
-            android:textColor="#BFE8F0FF"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+            android:textColor="@color/widget_hero_fg_muted"
+            android:textSize="10.5sp" />
 
         <TextView
             android:id="@+id/tv_subject"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="4dp"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
-            android:maxLines="1"
+            android:maxLines="2"
             android:text="Data Structures &amp; Algorithms"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:textColor="@color/widget_hero_fg"
+            android:textSize="19sp" />
 
         <FrameLayout
             android:layout_width="1dp"
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <!-- Bottom Row: Room Pill + Teacher + Group Pill -->
+        <!-- Bottom Row: Room Chip + Teacher + Group Chip -->
         <LinearLayout
             android:id="@+id/bottom_meta_row"
             android:layout_width="match_parent"
@@ -118,14 +120,14 @@
                 android:background="@drawable/widget_pill_white_translucent"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="9dp"
-                android:paddingBottom="4dp">
+                android:paddingStart="9dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp">
 
                 <ImageView
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_widget_room" />
 
@@ -135,27 +137,28 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="B-201"
-                    android:textColor="#FFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/widget_hero_chip_fg"
+                    android:textSize="11.5sp" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_teacher"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Prof. Kim Dong-Hyun"
-                android:textColor="#DCE6FF"
-                android:textSize="11.5sp" />
+                android:textColor="@color/widget_hero_fg_muted"
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/tv_group_pill"
@@ -163,16 +166,16 @@
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_pill_white_translucent"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:paddingStart="9dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="9dp"
-                android:paddingBottom="4dp"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
                 android:text="SOCIE 22-01"
-                android:textColor="#EEF4FF"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
+                android:textColor="@color/widget_hero_chip_fg"
+                android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>
