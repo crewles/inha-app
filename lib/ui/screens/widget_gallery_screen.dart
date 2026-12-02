@@ -88,7 +88,7 @@ class _WidgetPalette {
   });
 
   static const light = _WidgetPalette(
-    bg: Color(0xFFEEF1FA),
+    bg: Color(0xFFE7ECF8),
     rowBg: Color(0xFFFFFFFF),
     rowActiveBg: Color(0xFFDCE2FF),
     text: Color(0xFF141B2C),
@@ -117,13 +117,13 @@ class _WidgetPalette {
     dueNormalFg: Color(0xFF0F5132),
     progressTrack: Color(0xFFD5DDF2),
     progressFill: Color(0xFF1D4ED8),
-    heroBg: Color(0xFFDCE2FF),
-    heroFg: Color(0xFF00164F),
-    heroFgMuted: Color(0xFF2D4278),
-    heroChipBg: Color(0xFFFFFFFF),
-    heroChipFg: Color(0xFF1D4ED8),
-    wallpaperFrame: [Color(0xFFE4EAFA), Color(0xFFD6E0FA)],
-    wallpaperBorder: Color(0xFFCAD5F5),
+    heroBg: Color(0xFFCFD9FF),
+    heroFg: Color(0xFF0B1B4A),
+    heroFgMuted: Color(0xFF334982),
+    heroChipBg: Color(0xFFB7C6FF),
+    heroChipFg: Color(0xFF0B1B4A),
+    wallpaperFrame: [Color(0xFFFAFBFD), Color(0xFFF0F4FC)],
+    wallpaperBorder: Color(0xFFD8E0F2),
   );
 
   static const dark = _WidgetPalette(
@@ -933,13 +933,16 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
                 ),
               ),
               const SizedBox(width: 4),
-              _pill(
-                label: s.widgetCoursesPlural(courseCount),
-                bg: palette.pillPrimaryBg,
-                fg: palette.pillPrimaryFg,
-                fontSize: 10.5,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 88),
+                child: _pill(
+                  label: s.widgetCoursesPlural(courseCount),
+                  bg: palette.pillPrimaryBg,
+                  fg: palette.pillPrimaryFg,
+                  fontSize: 10.5,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                ),
               ),
             ],
           ),

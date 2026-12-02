@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Material 3 Light Fallback (Android 11 and below) -->
-    <color name="widget_surface">#EEF1FA</color>
+    <color name="widget_surface">#E7ECF8</color>
     <color name="widget_surface_card">#FFFFFF</color>
     <color name="widget_surface_card_active">#DCE2FF</color>
     <color name="widget_on_surface">#141B2C</color>
@@ -15,11 +15,11 @@
     <color name="widget_secondary_container">#E0E7FA</color>
     <color name="widget_on_secondary_container">#1E2E52</color>
 
-    <color name="widget_hero_bg">#DCE2FF</color>
-    <color name="widget_hero_fg">#00164F</color>
-    <color name="widget_hero_fg_muted">#2D4278</color>
-    <color name="widget_hero_chip_bg">#FFFFFF</color>
-    <color name="widget_hero_chip_fg">#1D4ED8</color>
+    <color name="widget_hero_bg">#CFD9FF</color>
+    <color name="widget_hero_fg">#0B1B4A</color>
+    <color name="widget_hero_fg_muted">#334982</color>
+    <color name="widget_hero_chip_bg">#B7C6FF</color>
+    <color name="widget_hero_chip_fg">#0B1B4A</color>
 
     <color name="widget_bar_active">#1D4ED8</color>
     <color name="widget_bar_inactive">#B8C4E6</color>
