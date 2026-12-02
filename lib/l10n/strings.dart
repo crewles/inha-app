@@ -1220,4 +1220,16 @@ class S {
   String get offlineBannerTitle => isRu ? 'Офлайн-режим' : 'Offline mode';
   String get offlineBannerSubtitle =>
       isRu ? 'Показаны сохранённые данные' : 'Showing cached data';
+  String get syllabusCourseInfo => isRu ? 'О курсе' : 'Course Overview';
+  String get syllabusWeeklyPlan => isRu ? 'План по неделям' : 'Weekly Plan';
+  String get syllabusAttachments =>
+      isRu ? 'Файлы силлабуса' : 'Syllabus Files';
+  String get syllabusOpenInBrowser =>
+      isRu ? 'Открыть в браузере' : 'Open in browser';
+  String get syllabusEmptyTitle =>
+      isRu ? 'Силлабус недоступен' : 'Syllabus unavailable';
+  String get syllabusEmptyDesc => isRu
+      ? 'Преподаватель ещё не заполнил силлабус на eClass или нет подключения к сети.'
+      : 'The instructor has not published a syllabus on eClass yet, or you are offline.';
+  String syllabusWeekBadge(String w) => isRu ? 'Нед. $w' : 'W$w';
 }

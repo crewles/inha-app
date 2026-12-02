@@ -5,10 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/models.dart';
-import '../../services/eclass_service.dart';
 import '../../services/timetable_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/app_haptics.dart';
@@ -17,6 +15,7 @@ import '../widgets/expressive_sheets.dart';
 import '../widgets/expressive_widgets.dart';
 import 'assignment_detail_screen.dart';
 import 'gpa_calculator_screen.dart';
+import 'syllabus_screen.dart';
 
 class CourseDetailScreen extends StatefulWidget {
   final Course course;
@@ -80,8 +79,12 @@ class _CourseDetailScreenState extends State<CourseDetailScreen>
   }
 
   Future<void> _openSyllabus() async {
-    final uri = Uri.parse(EclassService.syllabusUrl(widget.course.id));
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    AppHaptics.light();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SyllabusScreen(course: widget.course),
+      ),
+    );
   }
 
   Future<void> _downloadAndOpen(CourseFile file) async {

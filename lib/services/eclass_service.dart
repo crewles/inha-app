@@ -3225,4 +3225,468 @@ class EclassService {
       return const [];
     }
   }
+
+  // ── Full Syllabus HTML Parser ───────────────────────────────
+
+  static String _cleanSingleLine(dom.Node node) {
+    return _extractCleanText(node)
+        .replaceAll('\n', ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  static String _extractCleanText(dom.Node root) {
+    final buf = StringBuffer();
+    const blockTags = {
+      'p',
+      'div',
+      'li',
+      'tr',
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+      'h5',
+      'h6',
+      'blockquote',
+      'pre',
+      'section',
+      'article',
+    };
+
+    void walk(dom.Node node) {
+      if (node is dom.Text) {
+        buf.write(node.text.replaceAll('\u00A0', ' '));
+        return;
+      }
+      if (node is dom.Element) {
+        final tag = node.localName ?? '';
+        if (tag == 'br') {
+          buf.write('\n');
+          return;
+        }
+        if (tag == 'li') {
+          if (buf.isNotEmpty && !buf.toString().endsWith('\n')) {
+            buf.write('\n');
+          }
+          final raw = _cleanSingleLine(node);
+          if (raw.isNotEmpty &&
+              !raw.startsWith('•') &&
+              !raw.startsWith('-') &&
+              !RegExp(r'^\d+[.)]').hasMatch(raw)) {
+            buf.write('• ');
+          }
+          for (final child in node.nodes) {
+            walk(child);
+          }
+          buf.write('\n');
+          return;
+        }
+        final isBlock = blockTags.contains(tag);
+        if (isBlock && buf.isNotEmpty && !buf.toString().endsWith('\n')) {
+          buf.write('\n');
+        }
+        for (final child in node.nodes) {
+          walk(child);
+        }
+        if (isBlock && buf.isNotEmpty && !buf.toString().endsWith('\n')) {
+          buf.write('\n');
+        }
+        return;
+      }
+      for (final child in node.nodes) {
+        walk(child);
+      }
+    }
+
+    walk(root);
+    final lines = buf
+        .toString()
+        .split('\n')
+        .map((l) => l.replaceAll(RegExp(r'[ \t]+'), ' ').trim())
+        .toList();
+    final out = <String>[];
+    var emptyRun = 0;
+    for (final line in lines) {
+      if (line.isEmpty) {
+        emptyRun++;
+        if (out.isNotEmpty && emptyRun == 1) {
+          out.add('');
+        }
+      } else {
+        emptyRun = 0;
+        out.add(line);
+      }
+    }
+    while (out.isNotEmpty && out.last.isEmpty) {
+      out.removeLast();
+    }
+    return out.join('\n').trim();
+  }
+
+  static bool _hasAncestorTag(dom.Element el, String tag) {
+    var cur = el.parent;
+    while (cur != null) {
+      if (cur.localName == tag) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  static bool _isPlaceholderValue(String raw) {
+    final v = raw.replaceAll('\u00A0', ' ').trim();
+    if (v.isEmpty) return true;
+    final lower = v.toLowerCase();
+    return RegExp(r'^[-–—_.•\s]+$').hasMatch(v) ||
+        lower == 'n/a' ||
+        lower == 'none' ||
+        lower == '없음';
+  }
+
+  static SyllabusData parseSyllabusHtml(String html, String courseId) {
+    final weights = parseSyllabusWeightsHtml(html, courseId);
+    final doc = html_parser.parse(html);
+    final root = doc.querySelector('.course_syllabus') ??
+        doc.querySelector('#region-main') ??
+        doc.querySelector('.syllabus') ??
+        doc.querySelector('#page-content') ??
+        doc.body;
+    if (root == null) {
+      return SyllabusData(
+        courseId: courseId,
+        weights: weights,
+        fetchedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+    }
+
+    for (final el in root.querySelectorAll(
+        'script, style, noscript, nav, header, footer, .breadcrumb, .navbar, button, input, select')) {
+      el.remove();
+    }
+
+    var title = '';
+    for (final h in root
+        .querySelectorAll('h1, h2, h3, .course-title, .syllabus-title')) {
+      final t = _cleanSingleLine(h);
+      final lower = t.toLowerCase();
+      if (t.isNotEmpty &&
+          t.length <= 140 &&
+          lower != 'e-class' &&
+          lower != 'syllabus' &&
+          lower != 'силлабус' &&
+          lower != '강의계획서' &&
+          !lower.contains('inha university')) {
+        title = t;
+        break;
+      }
+    }
+
+    final attachments = <SyllabusLink>[];
+    final seenUrls = <String>{};
+    final docExtRx = RegExp(
+      r'\.(pdf|docx?|pptx?|xlsx?|hwp|zip)(?:$|[?#])',
+      caseSensitive: false,
+    );
+    final baseUri = Uri.parse(baseUrl);
+    for (final a in root.querySelectorAll('a[href]')) {
+      final href = (a.attributes['href'] ?? '').trim();
+      if (href.isEmpty ||
+          href.startsWith('#') ||
+          href.startsWith('javascript:')) {
+        continue;
+      }
+      if (!href.contains('pluginfile.php') && !docExtRx.hasMatch(href)) {
+        continue;
+      }
+      final resolved = baseUri.resolve(href).toString();
+      if (!seenUrls.add(resolved)) continue;
+      var label = _cleanSingleLine(a);
+      if (label.isEmpty) {
+        final segs = Uri.tryParse(resolved)?.pathSegments ?? const [];
+        label = segs.isNotEmpty ? Uri.decodeComponent(segs.last) : resolved;
+      }
+      attachments.add(SyllabusLink(label: label, url: resolved));
+    }
+
+    final infoFields = <SyllabusField>[];
+    final seenInfoKeys = <String>{};
+    final sections = <SyllabusSection>[];
+    final seenSectionKeys = <String>{};
+    final weeklyPlan = <SyllabusWeek>[];
+
+    void addFieldOrSection(String label, String value) {
+      final cleanLabel = label.replaceAll(RegExp(r'[:\s]+$'), '').trim();
+      if (cleanLabel.isEmpty || _isPlaceholderValue(value)) return;
+      final lowerLbl = cleanLabel.toLowerCase();
+      const sectionKeywords = [
+        'objective',
+        'description',
+        'textbook',
+        'reference',
+        'structure',
+        'notes',
+        'detail of grading',
+        'policy',
+        'prereq',
+      ];
+      final forceSection = sectionKeywords.any(lowerLbl.contains);
+      final lineCount = value.split('\n').length;
+      if (forceSection || value.length > 90 || lineCount >= 4) {
+        final key = lowerLbl;
+        if (seenSectionKeys.add(key)) {
+          sections.add(SyllabusSection(title: cleanLabel, body: value));
+        }
+      } else {
+        final compactValue = value
+            .split('\n')
+            .map((l) => l.trim())
+            .where((l) => l.isNotEmpty)
+            .join(' • ');
+        final key = lowerLbl;
+        if (seenInfoKeys.add(key)) {
+          infoFields.add(SyllabusField(label: cleanLabel, value: compactValue));
+        }
+      }
+    }
+
+    final weekRx = RegExp(
+      r'^(?:week\s*|нед\.?\s*)?(\d{1,2})(?:\s*(?:주차|w|wk|нед\.?))?$',
+      caseSensitive: false,
+    );
+
+    final leafTables = root
+        .querySelectorAll('table')
+        .where((t) => t.querySelector('table') == null);
+
+    for (final table in leafTables) {
+      final rows = table.querySelectorAll('tr');
+      if (rows.isEmpty) continue;
+
+      if (weights.isNotEmpty &&
+          parseSyllabusWeightsHtml(table.outerHtml, courseId).length >= 2) {
+        for (final row in rows) {
+          final cells = row.children
+              .where((c) => c.localName == 'th' || c.localName == 'td')
+              .toList();
+          if (cells.length >= 2 &&
+              cells[0].localName == 'th' &&
+              cells[1].localName == 'td') {
+            final lbl = _cleanSingleLine(cells[0]);
+            if (lbl.toLowerCase().contains('detail')) {
+              addFieldOrSection(lbl, _extractCleanText(cells[1]));
+            }
+          }
+        }
+        continue;
+      }
+
+      var weekMatches = 0;
+      for (final row in rows) {
+        final cells = row.children
+            .where((c) => c.localName == 'th' || c.localName == 'td')
+            .toList();
+        if (cells.length < 2) continue;
+        final first = _cleanSingleLine(cells[0]);
+        final m = weekRx.firstMatch(first);
+        if (m != null) {
+          final wk = int.tryParse(m.group(1) ?? '');
+          if (wk != null && wk >= 1 && wk <= 20) weekMatches++;
+        }
+      }
+
+      if (rows.length >= 3 && weekMatches >= 3 && weeklyPlan.isEmpty) {
+        var r = 0;
+        while (r < rows.length) {
+          final cells = rows[r]
+              .children
+              .where((c) => c.localName == 'th' || c.localName == 'td')
+              .toList();
+          if (cells.length < 2) {
+            r++;
+            continue;
+          }
+          final first = _cleanSingleLine(cells[0]);
+          final m = weekRx.firstMatch(first);
+          if (m == null) {
+            r++;
+            continue;
+          }
+          final wk = int.tryParse(m.group(1) ?? '');
+          if (wk == null || wk < 1 || wk > 20) {
+            r++;
+            continue;
+          }
+
+          final rowspan =
+              (int.tryParse(cells[0].attributes['rowspan'] ?? '') ?? 1)
+                  .clamp(1, 6);
+          if (rowspan > 1) {
+            var theme = '';
+            var details = '';
+            var tests = '';
+            var notes = '';
+            final end = (r + rowspan <= rows.length) ? r + rowspan : rows.length;
+            for (var k = r; k < end; k++) {
+              final subCells = rows[k]
+                  .children
+                  .where((c) => c.localName == 'th' || c.localName == 'td')
+                  .toList();
+              final offset = (k == r) ? 1 : 0;
+              if (subCells.length <= offset + 1) continue;
+              final subLabel = _cleanSingleLine(subCells[offset]).toLowerCase();
+              final subVal = _extractCleanText(subCells[offset + 1]);
+              if (k == r && subCells.length > offset + 2) {
+                final extraNote = _extractCleanText(subCells[offset + 2]);
+                if (!_isPlaceholderValue(extraNote)) {
+                  notes = extraNote;
+                }
+              }
+              if (_isPlaceholderValue(subVal)) continue;
+              if (subLabel.contains('theme') || subLabel.contains('topic')) {
+                theme = subVal;
+              } else if (subLabel.contains('detail') ||
+                  subLabel.contains('class')) {
+                details = subVal;
+              } else if (subLabel.contains('test') ||
+                  subLabel.contains('exam') ||
+                  subLabel.contains('quiz')) {
+                tests = subVal;
+              } else if (subLabel.contains('note')) {
+                notes = subVal;
+              } else if (theme.isEmpty) {
+                theme = subVal;
+              } else {
+                details = details.isEmpty ? subVal : '$details\n$subVal';
+              }
+            }
+            final combinedDetails = [
+              if (details.isNotEmpty) details,
+              if (notes.isNotEmpty) notes,
+            ].join('\n');
+            final topicText = theme.isNotEmpty ? theme : combinedDetails;
+            final finalDetails = theme.isNotEmpty ? combinedDetails : '';
+            if (topicText.isNotEmpty || tests.isNotEmpty) {
+              weeklyPlan.add(SyllabusWeek(
+                week: '$wk',
+                topic: topicText.isNotEmpty ? topicText : tests,
+                details: finalDetails,
+                tests: topicText.isNotEmpty ? tests : '',
+              ));
+            }
+            r += rowspan;
+          } else {
+            final texts = cells
+                .skip(1)
+                .map(_extractCleanText)
+                .where((t) => !_isPlaceholderValue(t))
+                .toList();
+            if (texts.isNotEmpty) {
+              weeklyPlan.add(SyllabusWeek(
+                week: '$wk',
+                topic: texts.first,
+                details: texts.length > 1 ? texts.skip(1).join('\n') : '',
+              ));
+            }
+            r++;
+          }
+        }
+        continue;
+      }
+
+      for (final row in rows) {
+        final cells = row.children
+            .where((c) => c.localName == 'th' || c.localName == 'td')
+            .toList();
+        if (cells.length < 2) continue;
+        final hasTh = cells.any((c) => c.localName == 'th');
+
+        if (hasTh) {
+          var i = 0;
+          while (i + 1 < cells.length) {
+            if (cells[i].localName == 'th' && cells[i + 1].localName == 'td') {
+              addFieldOrSection(
+                _cleanSingleLine(cells[i]),
+                _extractCleanText(cells[i + 1]),
+              );
+              i += 2;
+            } else {
+              i++;
+            }
+          }
+        } else if (cells.length == 2) {
+          addFieldOrSection(
+            _cleanSingleLine(cells[0]),
+            _extractCleanText(cells[1]),
+          );
+        } else if (cells.length % 2 == 0) {
+          for (var i = 0; i + 1 < cells.length; i += 2) {
+            final lbl = _cleanSingleLine(cells[i]);
+            if (lbl.length <= 42) {
+              addFieldOrSection(lbl, _extractCleanText(cells[i + 1]));
+            }
+          }
+        }
+      }
+    }
+
+    for (final h in root.querySelectorAll('h2, h3, h4')) {
+      if (_hasAncestorTag(h, 'table')) continue;
+      final heading = _cleanSingleLine(h);
+      if (heading.isEmpty ||
+          heading == title ||
+          seenSectionKeys.contains(heading.toLowerCase())) {
+        continue;
+      }
+      final parts = <String>[];
+      var sib = h.nextElementSibling;
+      while (sib != null) {
+        final tag = sib.localName ?? '';
+        if (tag == 'h1' || tag == 'h2' || tag == 'h3' || tag == 'h4') break;
+        if (tag != 'table' &&
+            !(tag == 'a' &&
+                seenUrls.contains(
+                    baseUri.resolve((sib.attributes['href'] ?? '').trim()).toString()))) {
+          final txt = _extractCleanText(sib);
+          if (!_isPlaceholderValue(txt)) parts.add(txt);
+        }
+        sib = sib.nextElementSibling;
+      }
+      if (parts.isNotEmpty) {
+        final key = heading.toLowerCase();
+        if (seenSectionKeys.add(key)) {
+          sections.add(SyllabusSection(
+            title: heading,
+            body: parts.join('\n\n'),
+          ));
+        }
+      }
+    }
+
+    var fallbackText = '';
+    if (infoFields.isEmpty &&
+        weights.isEmpty &&
+        sections.isEmpty &&
+        weeklyPlan.isEmpty &&
+        attachments.isEmpty) {
+      fallbackText = _extractCleanText(root);
+    }
+
+    return SyllabusData(
+      courseId: courseId,
+      title: title,
+      infoFields: infoFields,
+      weights: weights,
+      sections: sections,
+      weeklyPlan: weeklyPlan,
+      attachments: attachments,
+      fallbackText: fallbackText,
+      fetchedAt: DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  Future<SyllabusData?> getSyllabus(String courseId) async {
+    final resp = await _getAuthedHtml(syllabusUrl(courseId));
+    if (_isLoginPage(resp.finalUri, resp.data ?? '')) return null;
+    return parseSyllabusHtml(resp.data ?? '', courseId);
+  }
 }

@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/models.dart';
-import '../../services/eclass_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/app_haptics.dart';
 import '../widgets/expressive_sheets.dart';
 import '../widgets/expressive_widgets.dart';
 import 'course_detail_screen.dart';
 import 'document_scanner_screen.dart';
+import 'syllabus_screen.dart';
 
 class CoursesScreen extends StatelessWidget {
   const CoursesScreen({super.key});
@@ -481,9 +480,10 @@ class CoursesScreen extends StatelessWidget {
 
     void openSyllabusUrl() {
       AppHaptics.light();
-      launchUrl(
-        Uri.parse(EclassService.syllabusUrl(course.id)),
-        mode: LaunchMode.externalApplication,
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SyllabusScreen(course: course),
+        ),
       );
     }
 

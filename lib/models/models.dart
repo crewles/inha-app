@@ -762,6 +762,151 @@ class SyllabusWeight {
       );
 }
 
+class SyllabusField {
+  final String label;
+  final String value;
+
+  const SyllabusField({
+    required this.label,
+    required this.value,
+  });
+
+  Map<String, dynamic> toJson() => {'label': label, 'value': value};
+
+  factory SyllabusField.fromJson(Map<String, dynamic> j) => SyllabusField(
+        label: (j['label'] as String?) ?? '',
+        value: (j['value'] as String?) ?? '',
+      );
+}
+
+class SyllabusSection {
+  final String title;
+  final String body;
+
+  const SyllabusSection({
+    required this.title,
+    required this.body,
+  });
+
+  Map<String, dynamic> toJson() => {'title': title, 'body': body};
+
+  factory SyllabusSection.fromJson(Map<String, dynamic> j) => SyllabusSection(
+        title: (j['title'] as String?) ?? '',
+        body: (j['body'] as String?) ?? '',
+      );
+}
+
+class SyllabusWeek {
+  final String week;
+  final String topic;
+  final String details;
+  final String tests;
+
+  const SyllabusWeek({
+    required this.week,
+    required this.topic,
+    this.details = '',
+    this.tests = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'week': week,
+        'topic': topic,
+        'details': details,
+        'tests': tests,
+      };
+
+  factory SyllabusWeek.fromJson(Map<String, dynamic> j) => SyllabusWeek(
+        week: (j['week'] as String?) ?? '',
+        topic: (j['topic'] as String?) ?? '',
+        details: (j['details'] as String?) ?? '',
+        tests: (j['tests'] as String?) ?? '',
+      );
+}
+
+class SyllabusLink {
+  final String label;
+  final String url;
+
+  const SyllabusLink({
+    required this.label,
+    required this.url,
+  });
+
+  Map<String, dynamic> toJson() => {'label': label, 'url': url};
+
+  factory SyllabusLink.fromJson(Map<String, dynamic> j) => SyllabusLink(
+        label: (j['label'] as String?) ?? '',
+        url: (j['url'] as String?) ?? '',
+      );
+}
+
+class SyllabusData {
+  final String courseId;
+  final String title;
+  final List<SyllabusField> infoFields;
+  final List<SyllabusWeight> weights;
+  final List<SyllabusSection> sections;
+  final List<SyllabusWeek> weeklyPlan;
+  final List<SyllabusLink> attachments;
+  final String fallbackText;
+  final int fetchedAt;
+
+  const SyllabusData({
+    required this.courseId,
+    this.title = '',
+    this.infoFields = const [],
+    this.weights = const [],
+    this.sections = const [],
+    this.weeklyPlan = const [],
+    this.attachments = const [],
+    this.fallbackText = '',
+    this.fetchedAt = 0,
+  });
+
+  bool get isEmpty =>
+      infoFields.isEmpty &&
+      weights.isEmpty &&
+      sections.isEmpty &&
+      weeklyPlan.isEmpty &&
+      attachments.isEmpty &&
+      fallbackText.trim().isEmpty;
+
+  Map<String, dynamic> toJson() => {
+        'course_id': courseId,
+        'title': title,
+        'info_fields': infoFields.map((e) => e.toJson()).toList(),
+        'weights': weights.map((e) => e.toMap()).toList(),
+        'sections': sections.map((e) => e.toJson()).toList(),
+        'weekly_plan': weeklyPlan.map((e) => e.toJson()).toList(),
+        'attachments': attachments.map((e) => e.toJson()).toList(),
+        'fallback_text': fallbackText,
+        'fetched_at': fetchedAt,
+      };
+
+  factory SyllabusData.fromJson(Map<String, dynamic> j) {
+    List<T> decodeList<T>(dynamic raw, T Function(Map<String, dynamic>) fn) {
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map>()
+          .map((e) => fn(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+
+    return SyllabusData(
+      courseId: (j['course_id'] as String?) ?? '',
+      title: (j['title'] as String?) ?? '',
+      infoFields: decodeList(j['info_fields'], SyllabusField.fromJson),
+      weights: decodeList(j['weights'], SyllabusWeight.fromMap),
+      sections: decodeList(j['sections'], SyllabusSection.fromJson),
+      weeklyPlan: decodeList(j['weekly_plan'], SyllabusWeek.fromJson),
+      attachments: decodeList(j['attachments'], SyllabusLink.fromJson),
+      fallbackText: (j['fallback_text'] as String?) ?? '',
+      fetchedAt: (j['fetched_at'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class AppReleaseInfo {
   final String version;
   final String tagName;

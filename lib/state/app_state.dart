@@ -50,6 +50,7 @@ class AppState extends ChangeNotifier {
   Set<String> hiddenAssignmentIds = {};
   final Map<String, List<GradeItem>> gradesByCourse = {};
   final Map<String, List<SyllabusWeight>> syllabusWeightsByCourse = {};
+  final Map<String, SyllabusData> syllabusByCourse = {};
   final Map<String, AttendanceData?> attendanceByCourse = {};
   final Map<String, List<CourseFile>> filesByCourse = {};
   final Map<String, AiReviewResult> aiReviewsByAssignment = {};
@@ -473,6 +474,7 @@ class AppState extends ChangeNotifier {
     hiddenAssignmentIds = {};
     gradesByCourse.clear();
     syllabusWeightsByCourse.clear();
+    syllabusByCourse.clear();
     attendanceByCourse.clear();
     filesByCourse.clear();
     aiReviewsByAssignment.clear();
@@ -802,6 +804,47 @@ class AppState extends ChangeNotifier {
     return path;
   }
 
+  Future<SyllabusData?> loadSyllabus(
+    String courseId, {
+    bool forceRefresh = false,
+  }) async {
+    var cached = syllabusByCourse[courseId];
+    if (cached == null) {
+      cached = await _db.getSyllabusCache(courseId);
+      if (cached != null) {
+        syllabusByCourse[courseId] = cached;
+        notifyListeners();
+      }
+    }
+
+    if (!forceRefresh && cached != null) {
+      return cached;
+    }
+
+    if (!isLoggedIn) return cached;
+    try {
+      final fetched = await eclass.getSyllabus(courseId);
+      if (fetched != null) {
+        syllabusByCourse[courseId] = fetched;
+        await _db.saveSyllabusCache(fetched);
+        if (fetched.weights.isNotEmpty) {
+          syllabusWeightsByCourse[courseId] = fetched.weights;
+          await _db.saveSyllabusWeights(courseId, fetched.weights);
+        }
+        isOffline = false;
+        notifyListeners();
+        return fetched;
+      }
+    } catch (e) {
+      if (EclassService.isConnectionError(e)) {
+        isOffline = true;
+      }
+      AppLogger.instance.error('ECLASS', 'loadSyllabus failed', e);
+      notifyListeners();
+    }
+    return cached;
+  }
+
   // ── INS Sync (Direct, NO Proxy) ─────────────────────────────
 
   Future<bool> syncIns({bool silent = false}) async {
@@ -1126,6 +1169,7 @@ class AppState extends ChangeNotifier {
     eclassPrivateFiles = [];
     gradesByCourse.clear();
     syllabusWeightsByCourse.clear();
+    syllabusByCourse.clear();
     attendanceByCourse.clear();
     filesByCourse.clear();
     insData = null;

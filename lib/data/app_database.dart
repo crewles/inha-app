@@ -23,7 +23,7 @@ class AppDatabase {
     final fullPath = p.join(dbPath, 'inha_app.db');
     return openDatabase(
       fullPath,
-      version: 3,
+      version: 4,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE credentials (
@@ -226,6 +226,15 @@ class AppDatabase {
             )
           ''');
         }
+        if (oldVersion < 4) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS syllabus_cache (
+              course_id TEXT PRIMARY KEY,
+              payload_json TEXT NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+          ''');
+        }
       },
     );
   }
@@ -275,6 +284,7 @@ class AppDatabase {
       await txn.delete('timetable_entries');
       await txn.delete('timetable_meta');
       await txn.delete('syllabus_weights');
+      await txn.delete('syllabus_cache');
       await txn.delete('hidden_assignments');
       await txn.delete('local_drafts');
       await txn.delete('eclass_private_files');
@@ -296,6 +306,7 @@ class AppDatabase {
       await txn.delete('timetable_entries');
       await txn.delete('timetable_meta');
       await txn.delete('syllabus_weights');
+      await txn.delete('syllabus_cache');
       await txn.delete('eclass_private_files');
     });
   }
@@ -673,6 +684,13 @@ class AppDatabase {
         created_at INTEGER NOT NULL DEFAULT 0
       )
     ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS syllabus_cache (
+        course_id TEXT PRIMARY KEY,
+        payload_json TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
   }
 
   Future<List<LocalDraft>> getLocalDrafts() async {
@@ -745,6 +763,44 @@ class AppDatabase {
       'ai_reviews',
       where: 'assignment_id = ?',
       whereArgs: [assignmentId],
+    );
+  }
+
+  // ── Syllabus Cache ──────────────────────────────────────────
+
+  Future<SyllabusData?> getSyllabusCache(String courseId) async {
+    final db = await database;
+    final rows = await db.query(
+      'syllabus_cache',
+      where: 'course_id = ?',
+      whereArgs: [courseId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    try {
+      final raw = rows.first['payload_json'] as String? ?? '';
+      if (raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return SyllabusData.fromJson(decoded);
+      }
+      if (decoded is Map) {
+        return SyllabusData.fromJson(Map<String, dynamic>.from(decoded));
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> saveSyllabusCache(SyllabusData data) async {
+    final db = await database;
+    await db.insert(
+      'syllabus_cache',
+      {
+        'course_id': data.courseId,
+        'payload_json': jsonEncode(data.toJson()),
+        'updated_at': data.fetchedAt,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 }

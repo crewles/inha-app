@@ -27,6 +27,7 @@ import 'package:inhahub/ui/screens/login_screen.dart';
 import 'package:inhahub/ui/screens/logs_screen.dart';
 import 'package:inhahub/ui/screens/privacy_policy_screen.dart';
 import 'package:inhahub/ui/screens/settings_screen.dart';
+import 'package:inhahub/ui/screens/syllabus_screen.dart';
 import 'package:inhahub/ui/screens/timetable_screen.dart';
 import 'package:inhahub/ui/screens/widget_gallery_screen.dart';
 import 'package:inhahub/ui/theme/app_theme.dart';
@@ -348,6 +349,14 @@ class FakeAppState extends AppState {
     syncEverythingCalls++;
     isOffline = false;
     notifyListeners();
+  }
+
+  @override
+  Future<SyllabusData?> loadSyllabus(
+    String courseId, {
+    bool forceRefresh = false,
+  }) async {
+    return syllabusByCourse[courseId];
   }
 
   @override
@@ -2994,4 +3003,288 @@ Here is your review:
       handle.dispose();
     }
   });
+  test('EclassService.parseSyllabusHtml extracts info, weights, sections, weekly plan, attachments, and fallback',
+      () {
+    const sampleHtml = '''
+    <html><body>
+      <div id="region-main">
+        <h2>Data Structures & Algorithms</h2>
+        <table>
+          <tr>
+            <th>Course Code</th><td>CSE2010</td>
+            <th>Professor</th><td>Kirti Seth</td>
+          </tr>
+          <tr>
+            <th>Credits</th><td>3.0</td>
+            <th>Office Hours</th><td>-</td>
+          </tr>
+          <tr>
+            <th>Course Objectives</th>
+            <td>Understand asymptotic complexity.<br>Implement trees, heaps, and graph algorithms.</td>
+          </tr>
+        </table>
+        <table>
+          <tr><th>Midterm</th><th>Final</th><th>Assignments</th><th>Attendance</th></tr>
+          <tr><td>30%</td><td>40%</td><td>20%</td><td>10%</td></tr>
+        </table>
+        <table>
+          <tr><th>Week</th><th>Topic</th><th>Notes</th></tr>
+          <tr><td>Week 1</td><td>Asymptotic Analysis</td><td>Big-O &amp; Omega</td></tr>
+          <tr><td>Week 2</td><td>Linked Lists &amp; Stacks</td><td>Lab 1</td></tr>
+          <tr><td>Week 3</td><td>Trees &amp; Traversals</td><td>Lab 2</td></tr>
+        </table>
+        <h3>Prerequisites</h3>
+        <p>Object-Oriented Programming 1</p>
+        <a href="/pluginfile.php/123/mod_resource/content/1/syllabus_2026.pdf">Course Syllabus PDF</a>
+      </div>
+    </body></html>
+    ''';
+
+    final parsed = EclassService.parseSyllabusHtml(sampleHtml, '101');
+    expect(parsed.title, 'Data Structures & Algorithms');
+    expect(parsed.infoFields.length, 3);
+    expect(parsed.infoFields[0].label, 'Course Code');
+    expect(parsed.infoFields[0].value, 'CSE2010');
+    expect(parsed.infoFields[1].label, 'Professor');
+    expect(parsed.infoFields[1].value, 'Kirti Seth');
+    expect(parsed.infoFields[2].label, 'Credits');
+    expect(parsed.infoFields[2].value, '3.0');
+
+    expect(parsed.weights.length, 4);
+    expect(parsed.weights[0].label, 'Midterm');
+    expect(parsed.weights[0].percentage, 30);
+
+    expect(parsed.sections.length, 2);
+    expect(parsed.sections[0].title, 'Course Objectives');
+    expect(parsed.sections[0].body, contains('Understand asymptotic complexity.'));
+    expect(parsed.sections[0].body, contains('Implement trees, heaps, and graph algorithms.'));
+    expect(parsed.sections[1].title, 'Prerequisites');
+    expect(parsed.sections[1].body, 'Object-Oriented Programming 1');
+
+    expect(parsed.weeklyPlan.length, 3);
+    expect(parsed.weeklyPlan[0].week, '1');
+    expect(parsed.weeklyPlan[0].topic, 'Asymptotic Analysis');
+    expect(parsed.weeklyPlan[0].details, 'Big-O & Omega');
+
+    expect(parsed.attachments.length, 1);
+    expect(parsed.attachments.first.label, 'Course Syllabus PDF');
+    expect(
+      parsed.attachments.first.url,
+      'https://eclass.inha.ac.kr/pluginfile.php/123/mod_resource/content/1/syllabus_2026.pdf',
+    );
+    expect(parsed.fallbackText, isEmpty);
+
+    const plainHtml =
+        '<html><body><div id="region-main"><p>Syllabus posted as plain text.</p></div></body></html>';
+    final fallbackParsed = EclassService.parseSyllabusHtml(plainHtml, '102');
+    expect(fallbackParsed.isEmpty, isFalse);
+    expect(fallbackParsed.fallbackText, 'Syllabus posted as plain text.');
+  });
+
+  testWidgets('SyllabusScreen renders structured syllabus text and meets a11y guidelines',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    try {
+      const course = Course(
+        id: '101',
+        name: 'Data Structures & Algorithms',
+        professor: 'Kirti Seth',
+      );
+      const syllabus = SyllabusData(
+        courseId: '101',
+        title: 'Data Structures & Algorithms',
+        infoFields: [
+          SyllabusField(label: 'Course Code', value: 'CSE2010'),
+          SyllabusField(label: 'Credits', value: '3.0'),
+        ],
+        weights: [
+          SyllabusWeight(courseId: '101', label: 'Midterm', percentage: 40),
+          SyllabusWeight(courseId: '101', label: 'Final', percentage: 60),
+        ],
+        sections: [
+          SyllabusSection(
+            title: 'Course Objectives',
+            body: 'Master fundamental data structures and algorithm analysis.',
+          ),
+        ],
+        weeklyPlan: [
+          SyllabusWeek(
+            week: '1',
+            topic: 'Introduction & Big-O',
+            details: 'Asymptotic bounds',
+          ),
+        ],
+      );
+
+      for (final dark in [false, true]) {
+        final app = FakeAppState();
+        app.syllabusByCourse['101'] = syllabus;
+        await tester.pumpWidget(
+          _wrap(app, const SyllabusScreen(course: course), dark: dark),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Course Overview'), findsOneWidget);
+        expect(find.text('CSE2010'), findsOneWidget);
+        expect(find.text('Syllabus Weight Breakdown'), findsOneWidget);
+        expect(find.text('Course Objectives'), findsOneWidget);
+        expect(find.byKey(const ValueKey('syllabus_browser_btn')), findsOneWidget);
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+        await tester.scrollUntilVisible(find.text('Weekly Plan'), 250);
+        await tester.pumpAndSettle();
+        expect(find.text('Weekly Plan'), findsOneWidget);
+        expect(find.text('W1'), findsOneWidget);
+        expect(find.text('Introduction & Big-O'), findsOneWidget);
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      }
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final scaledApp = FakeAppState();
+      scaledApp.syllabusByCourse['101'] = syllabus;
+      await tester.pumpWidget(
+        _wrap(scaledApp, const SyllabusScreen(course: course)),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    } finally {
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      handle.dispose();
+    }
+  });
+
+  test('EclassService.parseSyllabusHtml parses real Ubion nested tables and rowspan=3 weeks',
+      () {
+    const ubionHtml = '''
+    <html><body>
+      <div id="region-main">
+        <div class="local_ubmessage"><h3>Syllabus</h3><div class="well"><div class="course_syllabus">
+          <h3 class="text-center">2026 FALL SEMESTER Syllabus</h3>
+          <table class="table table-bordered">
+            <tbody>
+              <tr>
+                <th>Course(Kor)</th><td>Academic English 3</td>
+                <th>Course(Eng)</th><td></td>
+              </tr>
+              <tr>
+                <th>Course No</th><td>GEN2021</td>
+                <th>Class No</th><td>004</td>
+              </tr>
+              <tr>
+                <th>Schedule</th><td>A-308 Tue<BR>Fri 12~14<BR>7~9</td>
+                <th>Grade</th><td>2.0</td>
+              </tr>
+              <tr>
+                <th>Grading</th><td colspan="3">Relative Evaluation</td>
+              </tr>
+            </tbody>
+          </table>
+          <table>
+            <tr><th>Profile (Detail)</th><td></td></tr>
+            <tr><th>Course <br/>Objectives</th><td>Technical communication for second-year CSE students.</td></tr>
+            <tr><th>Course <br/>Description</th><td>LO1 Interpret technical specs.<BR>LO2 Explain algorithms.</td></tr>
+            <tr><th>Class Structure</th><td>Individual Technical Solution Portfolio.</td></tr>
+            <tr><th>Mid-term exam<br/>Type(e-learning)</th><td>Etc</td></tr>
+          </table>
+          <table>
+            <tr><th class="text-left">Grading</th></tr>
+            <tr><td>
+              <table class="table table-bordered">
+                <tbody>
+                  <tr>
+                    <th>Mid-term</th><th>Final exam</th><th>Attendance</th><th>Assignments</th>
+                    <th>Quiz</th><th>Discussion</th><th>ETC</th><th>Total</th>
+                  </tr>
+                  <tr>
+                    <td>.0%</td><td>.0%</td><td>10.0%</td><td>35.0%</td>
+                    <td>15.0%</td><td>15.0%</td><td>25.0%</td><td>100%</td>
+                  </tr>
+                  <tr><th>Detail of<br/>Grading</th><td colspan="7"></td></tr>
+                </tbody>
+              </table>
+            </td></tr>
+          </table>
+          <table>
+            <tr><th class="text-left">S y l l a b u s</th></tr>
+            <tr><td>
+              <table class="table table-bordered">
+                <tbody>
+                  <tr><th>Week</th><th>Content</th><th>Class</th><th>Notes</th></tr>
+                  <tr>
+                    <th rowspan="3">1</th><th>Theme</th>
+                    <td>What Does a Technical Brief Actually Tell Us?</td><td rowspan="3"></td>
+                  </tr>
+                  <tr><th>Class Details</th><td>Course Introduction<BR>Workshop on Problem Statement</td></tr>
+                  <tr><th>Tests</th><td> </td></tr>
+                  <tr>
+                    <th rowspan="3">3</th><th>Theme</th>
+                    <td>Quiz (15%)<BR>How to formulate research questions</td><td rowspan="3"></td>
+                  </tr>
+                  <tr><th>Class Details</th><td>Technical Requirements Analysis</td></tr>
+                  <tr><th>Tests</th><td>Quiz 15%</td></tr>
+                  <tr>
+                    <th rowspan="3">4</th><th>Theme</th>
+                    <td>Academic Integrity</td><td rowspan="3"></td>
+                  </tr>
+                  <tr><th>Class Details</th><td>Source credibility</td></tr>
+                  <tr><th>Tests</th><td>Assignment 1 (15%): Technical Research Brief</td></tr>
+                </tbody>
+              </table>
+            </td></tr>
+          </table>
+        </div></div></div>
+      </div>
+    </body></html>
+    ''';
+
+    final parsed = EclassService.parseSyllabusHtml(ubionHtml, '2506');
+    expect(parsed.title, '2026 FALL SEMESTER Syllabus');
+    expect(
+      parsed.infoFields.map((f) => '${f.label}=${f.value}').toList(),
+      [
+        'Course(Kor)=Academic English 3',
+        'Course No=GEN2021',
+        'Class No=004',
+        'Schedule=A-308 Tue • Fri 12~14 • 7~9',
+        'Grade=2.0',
+        'Grading=Relative Evaluation',
+        'Mid-term exam Type(e-learning)=Etc',
+      ],
+    );
+    expect(parsed.weights.length, 5);
+    expect(
+      parsed.weights.fold<double>(0, (acc, w) => acc + w.percentage),
+      closeTo(100.0, 0.01),
+    );
+    expect(
+      parsed.sections.map((s) => s.title).toList(),
+      ['Course Objectives', 'Course Description', 'Class Structure'],
+    );
+    expect(parsed.weeklyPlan.length, 3);
+    expect(parsed.weeklyPlan[0].week, '1');
+    expect(
+      parsed.weeklyPlan[0].topic,
+      'What Does a Technical Brief Actually Tell Us?',
+    );
+    expect(
+      parsed.weeklyPlan[0].details,
+      'Course Introduction\nWorkshop on Problem Statement',
+    );
+    expect(parsed.weeklyPlan[0].tests, isEmpty);
+    expect(parsed.weeklyPlan[1].week, '3');
+    expect(parsed.weeklyPlan[1].tests, 'Quiz 15%');
+    expect(parsed.weeklyPlan[2].week, '4');
+    expect(parsed.weeklyPlan[2].tests,
+        'Assignment 1 (15%): Technical Research Brief');
+  });
+
 }
