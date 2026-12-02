@@ -61,8 +61,7 @@ class S {
   String get currentSemester => isRu ? 'Текущий' : 'Current';
   String get allCourses => isRu ? 'Все курсы' : 'All courses';
   String get welcomeBack => isRu ? 'С возвращением' : 'Welcome back';
-  String helloUser(String name) =>
-      isRu ? 'Привет, $name 👋' : 'Hello, $name 👋';
+  String helloUser(String name) => isRu ? 'Привет, $name' : 'Hello, $name';
   String yearLabel(String yr) => isRu ? '$yr курс' : 'Year $yr';
   String get cumulativeGpaCaps => isRu ? 'ОБЩИЙ GPA (INS)' : 'CUMULATIVE GPA';
   String get coursesSummaryLabel => isRu ? 'АКТИВНЫЕ КУРСЫ' : 'ACTIVE COURSES';
@@ -80,8 +79,8 @@ class S {
 
   String get allCaughtUp => isRu ? 'Всё сдано ✓' : 'All caught up ✓';
   String get tapCourseHint => isRu
-      ? 'Нажмите на курс, чтобы открыть материалы и задания'
-      : 'Tap any card to view lecture slides & assignments';
+      ? 'Выберите курс, чтобы открыть материалы и задания'
+      : 'Select a course to view lecture slides & assignments';
   String get archiveTag => isRu ? 'Архив' : 'Archive';
   String get currentCourseTag => isRu ? 'Активный курс' : 'Active Course';
 
@@ -1184,4 +1183,41 @@ class S {
       : 'No assignments available for file upload';
   String get docScannerDraftSavedToast =>
       isRu ? 'Скан сохранён в черновики' : 'Scan saved to drafts';
+
+  // Accessibility labels & hints
+  String get showPassword => isRu ? 'Показать пароль' : 'Show password';
+  String get hidePassword => isRu ? 'Скрыть пароль' : 'Hide password';
+  String get showApiKey => isRu ? 'Показать API-ключ' : 'Show API key';
+  String get hideApiKey => isRu ? 'Скрыть API-ключ' : 'Hide API key';
+  String get copyStudentId => isRu ? 'Копировать Student ID' : 'Copy Student ID';
+  String get copyProfessorName =>
+      isRu ? 'Копировать имя преподавателя' : 'Copy professor name';
+  String get tapToCopyHint =>
+      isRu ? 'Активируйте, чтобы скопировать' : 'Activate to copy';
+  String get tapToRequestPermission => isRu
+      ? 'Активируйте, чтобы запросить разрешение'
+      : 'Activate to request permission';
+  String get insPortalTooltip => isRu ? 'Портал INS' : 'INS Portal';
+  String get loadingLabel => isRu ? 'Загрузка' : 'Loading';
+  String get noMatchingGroups =>
+      isRu ? 'Группы не найдены' : 'No matching groups';
+  String get dueWithinWeekLabel => isRu ? 'Скоро срок' : 'Due this week';
+  String draftsCountLabel(int n) {
+    if (!isRu) return n == 1 ? '1 draft' : '$n drafts';
+    final mod100 = n % 100;
+    final mod10 = n % 10;
+    if (mod10 == 1 && mod100 != 11) return '$n черновик';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return '$n черновика';
+    }
+    return '$n черновиков';
+  }
+
+  String get openCourseHint => isRu ? 'Открыть курс' : 'Open course';
+  String get openInsHint => isRu ? 'Открыть раздел INS' : 'Open INS tab';
+  String get openAssignmentsHint =>
+      isRu ? 'Открыть раздел Задания' : 'Open Assignments tab';
+  String get offlineBannerTitle => isRu ? 'Офлайн-режим' : 'Offline mode';
+  String get offlineBannerSubtitle =>
+      isRu ? 'Показаны сохранённые данные' : 'Showing cached data';
 }

@@ -174,20 +174,25 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
             children: [
               Row(
                 children: [
-                  SquircleIcon(
-                    size: 42,
-                    radius: 14,
-                    iconSize: 22,
-                    icon: Icons.auto_awesome_rounded,
-                    backgroundColor: cs.primaryFixed,
-                    iconColor: cs.onPrimaryFixed,
+                  ExcludeSemantics(
+                    child: SquircleIcon(
+                      size: 42,
+                      radius: 14,
+                      iconSize: 22,
+                      icon: Icons.auto_awesome_rounded,
+                      backgroundColor: cs.primaryFixed,
+                      iconColor: cs.onPrimaryFixed,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      s.aiConfigTitle,
-                      style:
-                          tt.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        s.aiConfigTitle,
+                        style:
+                            tt.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                      ),
                     ),
                   ),
                 ],
@@ -250,6 +255,7 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
                   key: const ValueKey('ai_base_url_field'),
                   controller: _baseUrlCtrl,
                   keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
                     labelText: s.aiBaseUrlLabel,
                     hintText: s.aiBaseUrlHint,
@@ -266,6 +272,7 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
                 obscureText: _obscureKey,
                 autocorrect: false,
                 enableSuggestions: false,
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   labelText: s.aiApiKeyLabel,
                   hintText: s.aiApiKeyHint,
@@ -273,6 +280,7 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   suffixIcon: IconButton(
+                    tooltip: _obscureKey ? s.showApiKey : s.hideApiKey,
                     icon: Icon(
                       _obscureKey
                           ? Icons.visibility_outlined
@@ -287,6 +295,7 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
                 key: const ValueKey('ai_model_field'),
                 controller: _modelCtrl,
                 autocorrect: false,
+                textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
                   labelText: s.aiModelLabel,
                   hintText: s.aiModelHint,
@@ -398,39 +407,45 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
               ],
               if (_testMessage != null) ...[
                 const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _testSuccess
-                        ? cs.secondaryFixed
-                        : cs.errorContainer,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        _testSuccess
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.error_outline_rounded,
-                        size: 18,
-                        color: _testSuccess
-                            ? cs.onSecondaryFixed
-                            : cs.onErrorContainer,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _testMessage!,
-                          style: tt.bodySmall?.copyWith(
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _testSuccess
+                          ? cs.secondaryFixed
+                          : cs.errorContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ExcludeSemantics(
+                          child: Icon(
+                            _testSuccess
+                                ? Icons.check_circle_outline_rounded
+                                : Icons.error_outline_rounded,
+                            size: 18,
                             color: _testSuccess
                                 ? cs.onSecondaryFixed
                                 : cs.onErrorContainer,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _testMessage!,
+                            style: tt.bodySmall?.copyWith(
+                              color: _testSuccess
+                                  ? cs.onSecondaryFixed
+                                  : cs.onErrorContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -442,20 +457,27 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
                       key: const ValueKey('ai_test_btn'),
                       onPressed: _testing || _saving ? null : _testConnection,
                       style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        tapTargetSize: MaterialTapTargetSize.padded,
                         shape: const StadiumBorder(),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 13),
                       ),
                       icon: _testing
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: ExcludeSemantics(
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              ),
                             )
-                          : const Icon(Icons.bolt_rounded, size: 18),
+                          : const ExcludeSemantics(
+                              child: Icon(Icons.bolt_rounded, size: 18),
+                            ),
                       label: Text(
                         _testing ? s.aiTestingConnection : s.aiTestConnectionBtn,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                       ),
                     ),
                   ),
@@ -465,10 +487,15 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
                       key: const ValueKey('ai_save_btn'),
                       onPressed: _testing || _saving ? null : _save,
                       style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        tapTargetSize: MaterialTapTargetSize.padded,
                         shape: const StadiumBorder(),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 13),
                       ),
-                      icon: const Icon(Icons.check_rounded, size: 18),
+                      icon: const ExcludeSemantics(
+                        child: Icon(Icons.check_rounded, size: 18),
+                      ),
                       label: Text(
                         s.save,
                         style: const TextStyle(fontWeight: FontWeight.w700),
@@ -501,29 +528,23 @@ class _AiConfigSheetState extends State<_AiConfigSheet> {
     String label,
     bool supported,
   ) {
-    final fg = supported
-        ? cs.onSecondaryContainer
-        : cs.onSurfaceVariant.withValues(alpha: 0.7);
+    final fg = supported ? cs.onSecondaryContainer : cs.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: supported
-            ? cs.secondaryContainer
-            : cs.surfaceContainerHigh.withValues(alpha: 0.5),
+        color: supported ? cs.secondaryContainer : cs.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(999),
-        border: supported
-            ? null
-            : Border.all(
-                color: cs.outlineVariant.withValues(alpha: 0.65),
-              ),
+        border: supported ? null : Border.all(color: cs.outlineVariant),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            supported ? icon : Icons.close_rounded,
-            size: 14,
-            color: fg,
+          ExcludeSemantics(
+            child: Icon(
+              supported ? icon : Icons.close_rounded,
+              size: 14,
+              color: fg,
+            ),
           ),
           const SizedBox(width: 5),
           Text(

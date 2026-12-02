@@ -11,7 +11,7 @@ class AppTheme {
     primary: Color(0xFF0037B0),
     onPrimary: Color(0xFFFFFFFF),
     primaryContainer: Color(0xFF1D4ED8),
-    onPrimaryContainer: Color(0xFFCAD3FF),
+    onPrimaryContainer: Color(0xFFE6EAFF),
     primaryFixed: Color(0xFFDCE1FF),
     primaryFixedDim: Color(0xFFB7C4FF),
     onPrimaryFixed: Color(0xFF001551),
@@ -68,6 +68,8 @@ class AppTheme {
     surfaceContainer: const Color(0xFF1C2338),
     surfaceContainerHigh: const Color(0xFF242C44),
     surfaceContainerHighest: const Color(0xFF2E3856),
+    primaryContainer: const Color(0xFF2E63ED),
+    onPrimaryContainer: const Color(0xFFFFFFFF),
     onSurface: const Color(0xFFEEF1FF),
     onSurfaceVariant: const Color(0xFFB8C0D9),
     outline: const Color(0xFF838BA4),
@@ -118,6 +120,8 @@ class AppTheme {
     final textTheme = buildTextTheme(cs);
     return ThemeData(
       useMaterial3: true,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      focusColor: cs.primary.withValues(alpha: 0.22),
       colorScheme: cs,
       scaffoldBackgroundColor: cs.surface,
       fontFamily: fontFamily,
@@ -138,7 +142,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         indicatorColor: cs.primaryContainer,
         indicatorShape: const StadiumBorder(),
-        height: 74,
+        height: 80,
         elevation: 0,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
@@ -163,7 +167,10 @@ class AppTheme {
           return Icon(Icons.close_rounded,
               size: 14, color: cs.onSurfaceVariant);
         }),
-        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.transparent;
+          return cs.outline;
+        }),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: cs.surfaceContainerLowest,
