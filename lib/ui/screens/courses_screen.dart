@@ -47,6 +47,7 @@ class CoursesScreen extends StatelessWidget {
     final s = app.s;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final visible = app.visibleCourses;
     final hasPastCourses = app.courses.any((c) => !c.isCurrent);
 
@@ -87,6 +88,7 @@ class CoursesScreen extends StatelessWidget {
           CircleActionButton(
             icon: Icons.refresh_rounded,
             tooltip: s.refresh,
+            loadingLabel: s.loadingLabel,
             loading: app.isSyncing,
             onPressed: () => app.syncCourses(),
           ),
@@ -113,24 +115,29 @@ class CoursesScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          s.helloUser(firstName),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tt.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            s.helloUser(firstName),
+                            maxLines: textScale > 1.3 ? 2 : 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  if (gradeYear.isNotEmpty)
+                  if (gradeYear.isNotEmpty) ...[
+                    const SizedBox(width: 8),
                     ExpressivePill(
                       icon: Icons.school_outlined,
                       label: s.yearLabel(gradeYear),
                       backgroundColor: cs.primaryFixed,
                       foregroundColor: cs.onPrimaryFixed,
                     ),
+                  ],
                 ],
               ),
               const SizedBox(height: 16),
@@ -146,8 +153,10 @@ class CoursesScreen extends StatelessWidget {
                 },
                 child: Row(
                   children: [
-                    Icon(Icons.system_update_rounded,
-                        color: cs.onPrimaryFixed, size: 22),
+                    ExcludeSemantics(
+                      child: Icon(Icons.system_update_rounded,
+                          color: cs.onPrimaryFixed, size: 22),
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -171,7 +180,10 @@ class CoursesScreen extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      visualDensity: VisualDensity.compact,
+                      tooltip: MaterialLocalizations.of(context)
+                          .closeButtonTooltip,
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
                       icon: Icon(Icons.close_rounded,
                           size: 18, color: cs.onPrimaryFixed),
                       onPressed: () {
@@ -186,8 +198,9 @@ class CoursesScreen extends StatelessWidget {
             ],
             if (hasPastCourses) ...[
               ExpressiveSegmentedControl<bool>(
-                activeColor: cs.primaryContainer,
-                activeForeground: cs.onPrimaryContainer,
+                semanticsLabel: s.navCourses,
+                activeColor: cs.primary,
+                activeForeground: cs.onPrimary,
                 segments: [
                   ExpressiveSegment(value: false, label: s.currentSemester),
                   ExpressiveSegment(value: true, label: s.allCourses),
@@ -259,10 +272,12 @@ class CoursesScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.touch_app_outlined,
-                    size: 14,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.touch_app_outlined,
+                      size: 14,
+                      color: cs.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(width: 6),
                   Flexible(
@@ -270,7 +285,7 @@ class CoursesScreen extends StatelessWidget {
                       s.tapCourseHint,
                       textAlign: TextAlign.center,
                       style: tt.labelSmall?.copyWith(
-                        color: cs.onSurfaceVariant.withValues(alpha: 0.75),
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -295,84 +310,133 @@ class CoursesScreen extends StatelessWidget {
   }) {
     final hasGpa = insGpa.isNotEmpty;
     final numericGpa = double.tryParse(insGpa) != null;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final pill = ExpressivePill(
+      label: hasGpa
+          ? s.activeCoursesCount(courseCount)
+          : (totalPending > 0
+              ? s.tasksDueCount(totalPending)
+              : s.allCaughtUp),
+      backgroundColor: (!hasGpa && totalPending > 0)
+          ? cs.errorContainer
+          : cs.surfaceContainerHigh,
+      foregroundColor: (!hasGpa && totalPending > 0)
+          ? cs.onErrorContainer
+          : cs.onSurfaceVariant,
+    );
 
-    return ExpressiveCard(
-      key: const ValueKey('courses_glance_card'),
-      borderRadius: 24,
-      padding: const EdgeInsets.all(16),
-      onTap: () {
-        AppHaptics.light();
-        app.openTab(hasGpa ? 3 : 1);
-      },
-      child: Row(
+    final metricColumn = MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SquircleIcon(
-            size: 44,
-            radius: 14,
-            iconSize: 22,
-            icon: hasGpa ? Icons.auto_graph_rounded : Icons.school_rounded,
-            backgroundColor: cs.primaryFixed,
-            iconColor: cs.onPrimaryFixed,
+          Text(
+            hasGpa ? s.cumulativeGpaCaps : s.coursesSummaryLabel,
+            style: tt.labelSmall?.copyWith(
+              color: cs.onSurfaceVariant,
+              letterSpacing: 0.6,
+            ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          const SizedBox(height: 2),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 4,
+            children: [
+              Text(
+                hasGpa ? insGpa : '$courseCount',
+                style: tt.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (hasGpa && numericGpa)
                 Text(
-                  hasGpa ? s.cumulativeGpaCaps : s.coursesSummaryLabel,
-                  style: tt.labelSmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                    letterSpacing: 0.6,
+                  '/ 4.50',
+                  style: tt.labelMedium?.copyWith(
+                    color: cs.primary,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      hasGpa ? insGpa : '$courseCount',
-                      style: tt.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
+            ],
+          ),
+        ],
+      ),
+    );
+
+    return Semantics(
+      container: true,
+      button: true,
+      hint: hasGpa ? s.openInsHint : s.openAssignmentsHint,
+      child: ExpressiveCard(
+        key: const ValueKey('courses_glance_card'),
+        borderRadius: 24,
+        padding: const EdgeInsets.all(16),
+        onTap: () {
+          AppHaptics.light();
+          app.openTab(hasGpa ? 3 : 1);
+        },
+        child: textScale > 1.3
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: SquircleIcon(
+                          size: 44,
+                          radius: 14,
+                          iconSize: 22,
+                          icon: hasGpa
+                              ? Icons.auto_graph_rounded
+                              : Icons.school_rounded,
+                          backgroundColor: cs.primaryFixed,
+                          iconColor: cs.onPrimaryFixed,
+                        ),
                       ),
-                    ),
-                    if (hasGpa && numericGpa) ...[
-                      const SizedBox(width: 4),
-                      Text(
-                        '/ 4.50',
-                        style: tt.labelMedium?.copyWith(
-                          color: cs.primary,
-                          fontWeight: FontWeight.w600,
+                      const SizedBox(width: 14),
+                      Expanded(child: metricColumn),
+                      ExcludeSemantics(
+                        child: Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                     ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          ExpressivePill(
-            label: hasGpa
-                ? s.activeCoursesCount(courseCount)
-                : (totalPending > 0
-                    ? s.tasksDueCount(totalPending)
-                    : s.allCaughtUp),
-            backgroundColor: (!hasGpa && totalPending > 0)
-                ? cs.errorContainer
-                : cs.surfaceContainerHigh,
-            foregroundColor: (!hasGpa && totalPending > 0)
-                ? cs.onErrorContainer
-                : cs.onSurfaceVariant,
-          ),
-          const SizedBox(width: 4),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: cs.onSurfaceVariant,
-          ),
-        ],
+                  ),
+                  const SizedBox(height: 10),
+                  pill,
+                ],
+              )
+            : Row(
+                children: [
+                  ExcludeSemantics(
+                    child: SquircleIcon(
+                      size: 44,
+                      radius: 14,
+                      iconSize: 22,
+                      icon: hasGpa
+                          ? Icons.auto_graph_rounded
+                          : Icons.school_rounded,
+                      backgroundColor: cs.primaryFixed,
+                      iconColor: cs.onPrimaryFixed,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(child: metricColumn),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: pill,
+                  ),
+                  const SizedBox(width: 4),
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -423,278 +487,306 @@ class CoursesScreen extends StatelessWidget {
       );
     }
 
-    return ExpressiveCard(
-      borderRadius: 24,
-      padding: EdgeInsets.zero,
-      onTap: () => openCourse(tab: 0),
-      child: Stack(
-        children: [
-          Positioned(
-            left: 0,
-            top: 14,
-            bottom: 14,
-            child: Container(
-              width: 5,
-              decoration: BoxDecoration(
-                color: course.isCurrent ? cs.primary : cs.outlineVariant,
-                borderRadius: const BorderRadius.horizontal(
-                  right: Radius.circular(6),
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+
+    return FocusTraversalGroup(
+      child: Semantics(
+        container: true,
+        child: ExpressiveCard(
+          borderRadius: 24,
+          padding: EdgeInsets.zero,
+          onTap: () => openCourse(tab: 0),
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                top: 14,
+                bottom: 14,
+                child: Container(
+                  width: 5,
+                  decoration: BoxDecoration(
+                    color: course.isCurrent ? cs.primary : cs.outlineVariant,
+                    borderRadius: const BorderRadius.horizontal(
+                      right: Radius.circular(6),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 1. Top Metadata Row
-                Row(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          ExpressivePill(
-                            label: badgeCode,
-                            backgroundColor: course.isCurrent
-                                ? cs.primaryFixed
-                                : cs.surfaceContainerHigh,
-                            foregroundColor: course.isCurrent
-                                ? cs.onPrimaryFixed
-                                : cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w700,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 11, vertical: 4),
+                    // 1. Top Metadata Row
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              ExpressivePill(
+                                label: badgeCode,
+                                backgroundColor: course.isCurrent
+                                    ? cs.primaryFixed
+                                    : cs.surfaceContainerHigh,
+                                foregroundColor: course.isCurrent
+                                    ? cs.onPrimaryFixed
+                                    : cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 11, vertical: 4),
+                              ),
+                              if (hasGrade)
+                                ExpressivePill(
+                                  label: course.overviewGrade!,
+                                  semanticLabel:
+                                      '${s.tabGrades}: ${course.overviewGrade!}',
+                                  backgroundColor: cs.surfaceContainerLow,
+                                  foregroundColor: cs.primary,
+                                  fontWeight: FontWeight.w700,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  onTap: () => openCourse(tab: 1),
+                                )
+                              else
+                                ExpressivePill(
+                                  label: course.isCurrent
+                                      ? s.currentCourseTag
+                                      : s.archiveTag,
+                                  backgroundColor: cs.surfaceContainerLow,
+                                  foregroundColor: cs.onSurfaceVariant,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                ),
+                              if (hasGrade && !course.isCurrent)
+                                ExpressivePill(
+                                  label: s.archiveTag,
+                                  backgroundColor: cs.surfaceContainerLow,
+                                  foregroundColor: cs.onSurfaceVariant,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 9, vertical: 4),
+                                ),
+                            ],
                           ),
-                          if (hasGrade)
-                            ExpressivePill(
-                              label: course.overviewGrade!,
-                              backgroundColor: cs.surfaceContainerLow,
-                              foregroundColor: cs.primary,
-                              fontWeight: FontWeight.w700,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              onTap: () => openCourse(tab: 1),
-                            )
-                          else
-                            ExpressivePill(
-                              label: course.isCurrent
-                                  ? s.currentCourseTag
-                                  : s.archiveTag,
-                              backgroundColor: cs.surfaceContainerLow,
-                              foregroundColor: cs.onSurfaceVariant,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                            ),
-                          if (hasGrade && !course.isCurrent)
-                            ExpressivePill(
-                              label: s.archiveTag,
-                              backgroundColor: cs.surfaceContainerLow,
-                              foregroundColor: cs.onSurfaceVariant,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 9, vertical: 4),
-                            ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(
-                      width: 32,
-                      height: 32,
-                      child: PopupMenuButton<int>(
-                        padding: EdgeInsets.zero,
-                        iconSize: 20,
-                        icon: Icon(
-                          Icons.more_vert_rounded,
-                          size: 20,
-                          color: cs.onSurfaceVariant,
                         ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        onSelected: (val) {
-                          if (val == 4) {
-                            openSyllabusUrl();
-                          } else {
-                            openCourse(tab: val);
-                          }
-                        },
-                        itemBuilder: (ctx) => [
-                          PopupMenuItem<int>(
-                            value: 0,
-                            child: Row(
-                              children: [
-                                Icon(Icons.assignment_outlined,
-                                    size: 18, color: cs.onSurface),
-                                const SizedBox(width: 10),
-                                Text(s.tabAssignments),
-                              ],
-                            ),
+                        PopupMenuButton<int>(
+                          tooltip:
+                              '${course.name}: ${MaterialLocalizations.of(context).showMenuTooltip}',
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            tapTargetSize: MaterialTapTargetSize.padded,
                           ),
-                          PopupMenuItem<int>(
-                            value: 1,
-                            child: Row(
-                              children: [
-                                Icon(Icons.grade_outlined,
-                                    size: 18, color: cs.onSurface),
-                                const SizedBox(width: 10),
-                                Text(s.tabGrades),
-                              ],
-                            ),
+                          iconSize: 20,
+                          icon: Icon(
+                            Icons.more_vert_rounded,
+                            size: 20,
+                            color: cs.onSurfaceVariant,
                           ),
-                          PopupMenuItem<int>(
-                            value: 2,
-                            child: Row(
-                              children: [
-                                Icon(Icons.fact_check_outlined,
-                                    size: 18, color: cs.onSurface),
-                                const SizedBox(width: 10),
-                                Text(s.tabAttendance),
-                              ],
-                            ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
                           ),
-                          PopupMenuItem<int>(
-                            value: 3,
-                            child: Row(
-                              children: [
-                                Icon(Icons.folder_outlined,
-                                    size: 18, color: cs.onSurface),
-                                const SizedBox(width: 10),
-                                Text(s.tabFiles),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem<int>(
-                            value: 4,
-                            child: Row(
-                              children: [
-                                Icon(Icons.description_outlined,
-                                    size: 18, color: cs.primary),
-                                const SizedBox(width: 10),
-                                Text(s.syllabus),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // 2. Course Title
-                Text(
-                  course.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: tt.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    height: 1.25,
-                  ),
-                ),
-
-                // 3. Schedule & Instructor Row
-                if (professor.isNotEmpty ||
-                    classroom.isNotEmpty ||
-                    slots.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (professor.isNotEmpty)
-                        GestureDetector(
-                          onLongPress: () async {
-                            AppHaptics.medium();
-                            await Clipboard.setData(
-                                ClipboardData(text: professor));
-                            if (context.mounted) {
-                              showQuickToast(context, s.copiedToast(professor));
+                          onSelected: (val) async {
+                            if (val == 4) {
+                              openSyllabusUrl();
+                            } else if (val == 5 && professor.isNotEmpty) {
+                              AppHaptics.medium();
+                              await Clipboard.setData(
+                                  ClipboardData(text: professor));
+                              if (context.mounted) {
+                                showQuickToast(
+                                    context, s.copiedToast(professor));
+                              }
+                            } else {
+                              openCourse(tab: val);
                             }
                           },
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.person_outline_rounded,
-                                size: 15,
-                                color: cs.onSurfaceVariant,
+                          itemBuilder: (ctx) => [
+                            PopupMenuItem<int>(
+                              value: 0,
+                              child: Row(
+                                children: [
+                                  Icon(Icons.assignment_outlined,
+                                      size: 18, color: cs.onSurface),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(s.tabAssignments)),
+                                ],
                               ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  professor,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                            ),
+                            PopupMenuItem<int>(
+                              value: 1,
+                              child: Row(
+                                children: [
+                                  Icon(Icons.grade_outlined,
+                                      size: 18, color: cs.onSurface),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(s.tabGrades)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<int>(
+                              value: 2,
+                              child: Row(
+                                children: [
+                                  Icon(Icons.fact_check_outlined,
+                                      size: 18, color: cs.onSurface),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(s.tabAttendance)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<int>(
+                              value: 3,
+                              child: Row(
+                                children: [
+                                  Icon(Icons.folder_outlined,
+                                      size: 18, color: cs.onSurface),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(s.tabFiles)),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem<int>(
+                              value: 4,
+                              child: Row(
+                                children: [
+                                  Icon(Icons.description_outlined,
+                                      size: 18, color: cs.primary),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(s.syllabus)),
+                                ],
+                              ),
+                            ),
+                            if (professor.isNotEmpty)
+                              PopupMenuItem<int>(
+                                value: 5,
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.copy_rounded,
+                                        size: 18, color: cs.onSurface),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        '${s.copyProfessorName}: $professor',
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
+                          ],
                         ),
-                      if (classroom.isNotEmpty || slots.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 1),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.meeting_room_outlined,
-                                size: 15,
-                                color: cs.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  [
-                                    if (classroom.isNotEmpty) classroom,
-                                    if (slots.isNotEmpty) slots,
-                                  ].join(' • '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 10),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
 
-                // 4. Status Info Pill
-                Material(
-                  color: cs.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(999),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => openCourse(tab: 0),
-                    borderRadius: BorderRadius.circular(999),
-                    child: Padding(
+                    // 2. Course Title
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        course.name,
+                        maxLines: textScale > 1.3 ? 4 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          height: 1.25,
+                        ),
+                      ),
+                    ),
+
+                    // 3. Schedule & Instructor Row
+                    if (professor.isNotEmpty ||
+                        classroom.isNotEmpty ||
+                        slots.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (professor.isNotEmpty)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.person_outline_rounded,
+                                    size: 15,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    professor,
+                                    maxLines: textScale > 1.3 ? 2 : 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: tt.bodySmall?.copyWith(
+                                      color: cs.onSurfaceVariant,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          if (classroom.isNotEmpty || slots.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 1),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ExcludeSemantics(
+                                    child: Icon(
+                                      Icons.meeting_room_outlined,
+                                      size: 15,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      [
+                                        if (classroom.isNotEmpty) classroom,
+                                        if (slots.isNotEmpty) slots,
+                                      ].join(' • '),
+                                      maxLines: textScale > 1.3 ? 3 : 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: tt.bodySmall?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+
+                    // 4. Status Info Pill (non-interactive; card tap opens tab 0)
+                    Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            statusIcon,
-                            size: 15,
-                            color: cs.primary,
+                          ExcludeSemantics(
+                            child: Icon(
+                              statusIcon,
+                              size: 15,
+                              color: cs.primary,
+                            ),
                           ),
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
                               statusText,
-                              maxLines: 1,
+                              maxLines: textScale > 1.3 ? 2 : 1,
                               overflow: TextOverflow.ellipsis,
                               style: tt.labelMedium?.copyWith(
                                 color: cs.onSurfaceVariant,
@@ -705,86 +797,130 @@ class CoursesScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
+                    const SizedBox(height: 12),
 
-                // 5. Bottom Action Row
-                Container(
-                  height: 1,
-                  color: cs.outlineVariant.withValues(alpha: 0.25),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(999),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: openSyllabusUrl,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 4),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.description_outlined,
-                                size: 16,
-                                color: cs.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                s.syllabus,
-                                style: tt.labelMedium?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    // 5. Bottom Action Row
+                    Container(
+                      height: 1,
+                      color: cs.outlineVariant.withValues(alpha: 0.25),
                     ),
-                    Material(
-                      color: cs.primary,
-                      borderRadius: BorderRadius.circular(999),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => openCourse(tab: 0),
-                        borderRadius: BorderRadius.circular(999),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                s.openCourseBtn,
-                                style: tt.labelMedium?.copyWith(
-                                  color: cs.onPrimary,
-                                  fontWeight: FontWeight.w700,
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          Semantics(
+                            button: true,
+                            label: '${course.name}: ${s.syllabus}',
+                            excludeSemantics: true,
+                            child: Material(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: openSyllabusUrl,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  child: Center(
+                                    widthFactor: 1.0,
+                                    heightFactor: 1.0,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 8),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.description_outlined,
+                                            size: 16,
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Flexible(
+                                            child: Text(
+                                              s.syllabus,
+                                              style: tt.labelMedium?.copyWith(
+                                                color: cs.onSurfaceVariant,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 15,
-                                color: cs.onPrimary,
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
+                          Semantics(
+                            button: true,
+                            label: '${course.name}: ${s.openCourseBtn}',
+                            excludeSemantics: true,
+                            child: Material(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(999),
+                              child: InkWell(
+                                onTap: () => openCourse(tab: 0),
+                                borderRadius: BorderRadius.circular(999),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  child: Center(
+                                    widthFactor: 1.0,
+                                    heightFactor: 1.0,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: cs.primary,
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 14, vertical: 8),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              s.openCourseBtn,
+                                              style: tt.labelMedium?.copyWith(
+                                                color: cs.onPrimary,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Icon(
+                                            Icons.arrow_forward_rounded,
+                                            size: 15,
+                                            color: cs.onPrimary,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

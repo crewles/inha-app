@@ -34,44 +34,6 @@ class _InsScreenState extends State<InsScreen> {
     });
   }
 
-  Future<void> _showOverridePasswordDialog(
-      BuildContext context, AppState app) async {
-    final ctrl =
-        TextEditingController(text: app.credentials?.insPassword ?? '');
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(app.s.changeInsPassword),
-        content: TextField(
-          controller: ctrl,
-          obscureText: true,
-          decoration: InputDecoration(
-            labelText: app.s.insPasswordOptional,
-            helperText: app.s.insPasswordHintOverride,
-            helperMaxLines: 2,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(app.s.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: Text(app.s.save),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    if (saved != null) {
-      await app.saveInsPassword(saved);
-    }
-  }
-
   (IconData icon, Color bg, Color fg) _subjectStyle(
       InsCourseGrade c, ColorScheme cs) {
     final code = c.courseNumber.toUpperCase();
@@ -153,7 +115,7 @@ class _InsScreenState extends State<InsScreen> {
       body: data == null
           ? Center(
               child: app.isInsLoading
-                  ? const CircularProgressIndicator()
+                  ? CircularProgressIndicator(semanticsLabel: s.insPortalTitle)
                   : SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: ConstrainedBox(
@@ -164,36 +126,52 @@ class _InsScreenState extends State<InsScreen> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              SquircleIcon(
-                                size: 64,
-                                radius: 20,
-                                iconSize: 32,
-                                icon: Icons.workspace_premium_outlined,
-                                backgroundColor: cs.errorContainer,
-                                iconColor: cs.onErrorContainer,
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 64,
+                                  radius: 20,
+                                  iconSize: 32,
+                                  icon: Icons.workspace_premium_outlined,
+                                  backgroundColor: cs.errorContainer,
+                                  iconColor: cs.onErrorContainer,
+                                ),
                               ),
                               const SizedBox(height: 16),
-                              Text(
-                                app.insError ?? s.insLoadError,
-                                textAlign: TextAlign.center,
-                                style: tt.bodyMedium,
+                              Semantics(
+                                container: true,
+                                liveRegion: true,
+                                child: Text(
+                                  app.insError ?? s.insLoadError,
+                                  textAlign: TextAlign.center,
+                                  style: tt.bodyMedium,
+                                ),
                               ),
                               const SizedBox(height: 18),
                               FilledButton.icon(
                                 onPressed: () => app.syncIns(),
                                 style: FilledButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  tapTargetSize: MaterialTapTargetSize.padded,
                                   backgroundColor: cs.primary,
                                   foregroundColor: cs.onPrimary,
                                   shape: const StadiumBorder(),
                                 ),
-                                icon: const Icon(Icons.refresh_rounded),
+                                icon: const ExcludeSemantics(
+                                  child: Icon(Icons.refresh_rounded),
+                                ),
                                 label: Text(s.retryLabel),
                               ),
                               const SizedBox(height: 8),
                               TextButton.icon(
                                 onPressed: () =>
-                                    _showOverridePasswordDialog(context, app),
-                                icon: const Icon(Icons.key_outlined, size: 18),
+                                    showInsPasswordDialog(context, app),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  tapTargetSize: MaterialTapTargetSize.padded,
+                                ),
+                                icon: const ExcludeSemantics(
+                                  child: Icon(Icons.key_outlined, size: 18),
+                                ),
                                 label: Text(s.insOverridePasswordBtn),
                               ),
                             ],
@@ -250,6 +228,130 @@ class _InsScreenState extends State<InsScreen> {
     ];
 
     final relSync = formatRelativeTime(data.updatedAt, s);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+
+    final gpaMetric = Semantics(
+      container: true,
+      label:
+          '${s.gpaLabel}: $gpaDisplay${hasNumericGpa ? ' / 4.5' : ''}, ${s.cumulativeLabel}',
+      child: ExcludeSemantics(
+        child: Column(
+          children: [
+            Text(
+              s.gpaLabel.toUpperCase(),
+              style: tt.labelSmall?.copyWith(
+                color: Colors.white,
+                letterSpacing: 0.7,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  gpaDisplay,
+                  style: tt.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (hasNumericGpa)
+                  Text(
+                    ' / 4.5',
+                    style: tt.labelSmall?.copyWith(
+                      color: Colors.white,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              s.cumulativeLabel,
+              style: tt.labelSmall?.copyWith(
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final creditsMetric = Semantics(
+      container: true,
+      label:
+          '${s.creditsLabel}: ${acq.isEmpty ? '—' : acq}${att.isNotEmpty ? ' / $att' : ''}',
+      child: ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              Text(
+                s.creditsLabel.toUpperCase(),
+                style: tt.labelSmall?.copyWith(
+                  color: Colors.white,
+                  letterSpacing: 0.7,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    acq.isEmpty ? '—' : acq,
+                    style: tt.titleLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (att.isNotEmpty)
+                    Text(
+                      ' / $att',
+                      style: tt.labelSmall?.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final rankMetric = rank.isEmpty
+        ? null
+        : Semantics(
+            container: true,
+            label: '${s.rankLabel}: $rank',
+            child: ExcludeSemantics(
+              child: Column(
+                children: [
+                  Text(
+                    s.rankLabel.toUpperCase(),
+                    style: tt.labelSmall?.copyWith(
+                      color: Colors.white,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    rank,
+                    textAlign: TextAlign.center,
+                    style: tt.titleLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -268,28 +370,33 @@ class _InsScreenState extends State<InsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      s.insPortalTitle,
-                      style: tt.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        s.insPortalTitle,
+                        style: tt.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: cs.secondary,
-                            shape: BoxShape.circle,
+                        ExcludeSemantics(
+                          child: Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: cs.secondary,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
                             s.insSyncSub,
-                            maxLines: 1,
+                            maxLines: textScale > 1.3 ? 2 : 1,
                             overflow: TextOverflow.ellipsis,
                             style: tt.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,
@@ -302,17 +409,21 @@ class _InsScreenState extends State<InsScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              if (relSync.isNotEmpty) ...[
-                ExpressivePill(
-                  label: s.syncUpdatedAgo(relSync),
-                  backgroundColor: cs.surfaceContainer,
-                  foregroundColor: cs.onSurfaceVariant,
+              if (relSync.isNotEmpty && textScale <= 1.3) ...[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 130),
+                  child: ExpressivePill(
+                    label: s.syncUpdatedAgo(relSync),
+                    backgroundColor: cs.surfaceContainer,
+                    foregroundColor: cs.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(width: 6),
               ],
               CircleActionButton(
                 icon: Icons.sync_rounded,
                 tooltip: s.refresh,
+                loadingLabel: s.loadingLabel,
                 loading: app.isInsLoading,
                 backgroundColor: cs.surfaceContainer,
                 iconColor: cs.primary,
@@ -325,6 +436,17 @@ class _InsScreenState extends State<InsScreen> {
               ),
             ],
           ),
+          if (relSync.isNotEmpty && textScale > 1.3) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ExpressivePill(
+                label: s.syncUpdatedAgo(relSync),
+                backgroundColor: cs.surfaceContainer,
+                foregroundColor: cs.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           HeroGradientCard(
             borderRadius: 28,
@@ -334,12 +456,14 @@ class _InsScreenState extends State<InsScreen> {
               children: [
                 Row(
                   children: [
-                    InitialsAvatar(
-                      name: displayName,
-                      imagePath: app.profileAvatarPath,
-                      size: 44,
-                      backgroundColor: Colors.white.withValues(alpha: 0.2),
-                      foregroundColor: Colors.white,
+                    ExcludeSemantics(
+                      child: InitialsAvatar(
+                        name: displayName,
+                        imagePath: app.profileAvatarPath,
+                        size: 44,
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        foregroundColor: Colors.white,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -348,7 +472,7 @@ class _InsScreenState extends State<InsScreen> {
                         children: [
                           Text(
                             displayName,
-                            maxLines: 1,
+                            maxLines: textScale > 1.3 ? 2 : 1,
                             overflow: TextOverflow.ellipsis,
                             style: tt.titleMedium?.copyWith(
                               color: Colors.white,
@@ -358,10 +482,10 @@ class _InsScreenState extends State<InsScreen> {
                           if (subParts.isNotEmpty)
                             Text(
                               subParts.join(' • '),
-                              maxLines: 1,
+                              maxLines: textScale > 1.3 ? 2 : 1,
                               overflow: TextOverflow.ellipsis,
                               style: tt.bodySmall?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.85),
+                                color: Colors.white,
                               ),
                             ),
                         ],
@@ -371,239 +495,216 @@ class _InsScreenState extends State<InsScreen> {
                 ),
                 const SizedBox(height: 16),
                 Container(
+                  width: double.infinity,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
+                    color: Colors.black.withValues(alpha: 0.20),
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
+                  child: textScale >= 1.5
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              s.gpaLabel.toUpperCase(),
-                              style: tt.labelSmall?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                letterSpacing: 0.7,
+                            gpaMetric,
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Divider(
+                                height: 1,
+                                color: Colors.white.withValues(alpha: 0.24),
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(
-                                  gpaDisplay,
-                                  style: tt.headlineSmall?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                            creditsMetric,
+                            if (rankMetric != null) ...[
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                                child: Divider(
+                                  height: 1,
+                                  color: Colors.white.withValues(alpha: 0.24),
                                 ),
-                                if (hasNumericGpa)
-                                  Text(
-                                    ' / 4.5',
-                                    style: tt.labelSmall?.copyWith(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.85),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              s.cumulativeLabel,
-                              style: tt.labelSmall?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.85),
                               ),
-                            ),
+                              rankMetric,
+                            ],
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(child: gpaMetric),
+                            Expanded(child: creditsMetric),
+                            if (rankMetric != null) Expanded(child: rankMetric),
                           ],
                         ),
-                      ),
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                s.creditsLabel.toUpperCase(),
-                                style: tt.labelSmall?.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  letterSpacing: 0.7,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  Text(
-                                    acq.isEmpty ? '—' : acq,
-                                    style: tt.titleLarge?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  if (att.isNotEmpty)
-                                    Text(
-                                      ' / $att',
-                                      style: tt.labelSmall?.copyWith(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.85),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (rank.isNotEmpty)
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Text(
-                                s.rankLabel.toUpperCase(),
-                                style: tt.labelSmall?.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  letterSpacing: 0.7,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                rank,
-                                textAlign: TextAlign.center,
-                                style: tt.titleLarge?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          ExpressiveCard(
-            key: const ValueKey('ins_gpa_calculator_card'),
-            borderRadius: 22,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            onTap: () {
-              AppHaptics.light();
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const GpaCalculatorScreen(),
-                ),
-              );
-            },
-            child: Row(
-              children: [
-                SquircleIcon(
-                  size: 44,
-                  radius: 14,
-                  iconSize: 22,
-                  icon: Icons.calculate_rounded,
-                  backgroundColor: cs.primaryFixed,
-                  iconColor: cs.onPrimaryFixed,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.gpaCalculatorTitle,
-                        style: tt.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+          Semantics(
+            button: true,
+            child: MergeSemantics(
+              child: ExpressiveCard(
+                key: const ValueKey('ins_gpa_calculator_card'),
+                borderRadius: 22,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                onTap: () {
+                  AppHaptics.light();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const GpaCalculatorScreen(),
+                    ),
+                  );
+                },
+                child: Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: SquircleIcon(
+                        size: 44,
+                        radius: 14,
+                        iconSize: 22,
+                        icon: Icons.calculate_rounded,
+                        backgroundColor: cs.primaryFixed,
+                        iconColor: cs.onPrimaryFixed,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        s.gpaCalculatorSub,
-                        style: tt.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.gpaCalculatorTitle,
+                            style: tt.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            s.gpaCalculatorSub,
+                            style: tt.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: cs.onSurfaceVariant,
-                ),
-              ],
+              ),
             ),
           ),
           if (semesters.isNotEmpty) ...[
             const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  s.academicSemesters,
-                  style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  s.termsCount(semesters.length),
-                  style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _semesterChip(
-                    id: '__ALL__',
-                    label: s.allSemesters,
-                    selected: effectiveSemester == '__ALL__',
-                    cs: cs,
-                    tt: tt,
+            Builder(
+              builder: (_) {
+                final headerWidget = Semantics(
+                  header: true,
+                  child: Text(
+                    s.academicSemesters,
+                    style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(width: 8),
-                  for (final sem in semesters) ...[
+                );
+                final countWidget = Text(
+                  s.termsCount(semesters.length),
+                  textAlign: TextAlign.end,
+                  style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                );
+                if (textScale > 1.3) {
+                  return SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [headerWidget, countWidget],
+                    ),
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: headerWidget),
+                    const SizedBox(width: 8),
+                    countWidget,
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 6),
+            FocusTraversalGroup(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
                     _semesterChip(
-                      id: sem,
-                      label: sem,
-                      selected: effectiveSemester == sem,
+                      id: '__ALL__',
+                      label: s.allSemesters,
+                      selected: effectiveSemester == '__ALL__',
                       cs: cs,
                       tt: tt,
                     ),
                     const SizedBox(width: 8),
+                    for (final sem in semesters) ...[
+                      _semesterChip(
+                        id: sem,
+                        label: sem,
+                        selected: effectiveSemester == sem,
+                        cs: cs,
+                        tt: tt,
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ],
-          const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                s.enrolledCourses(visible.length),
-                style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              Text(
+          const SizedBox(height: 14),
+          Builder(
+            builder: (_) {
+              final headerWidget = Semantics(
+                header: true,
+                child: Text(
+                  s.enrolledCourses(visible.length),
+                  style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              );
+              final gradingWidget = Text(
                 s.letterGrading,
+                textAlign: TextAlign.end,
                 style: tt.labelSmall?.copyWith(
                   color: cs.primary,
                   fontWeight: FontWeight.w600,
                 ),
-              ),
-            ],
+              );
+              if (textScale > 1.3) {
+                return SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [headerWidget, gradingWidget],
+                  ),
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: headerWidget),
+                  const SizedBox(width: 8),
+                  gradingWidget,
+                ],
+              );
+            },
           ),
           const SizedBox(height: 10),
           for (int i = 0; i < visible.length; i++) ...[
@@ -630,29 +731,54 @@ class _InsScreenState extends State<InsScreen> {
     required ColorScheme cs,
     required TextTheme tt,
   }) {
-    return Material(
-      color: selected ? cs.primary : cs.surfaceContainer,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => setState(() => _selectedSemester = id),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (selected) ...[
-                Icon(Icons.check_rounded, size: 15, color: cs.onPrimary),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: tt.labelMedium?.copyWith(
-                  color: selected ? cs.onPrimary : cs.onSurfaceVariant,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: () => setState(() => _selectedSemester = id),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: Material(
+                color: selected ? cs.primary : cs.surfaceContainer,
+                shape: StadiumBorder(
+                  side: selected
+                      ? BorderSide.none
+                      : BorderSide(color: cs.outlineVariant),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (selected) ...[
+                        ExcludeSemantics(
+                          child: Icon(Icons.check_rounded,
+                              size: 15, color: cs.onPrimary),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        label,
+                        style: tt.labelMedium?.copyWith(
+                          color: selected ? cs.onPrimary : cs.onSurfaceVariant,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -679,110 +805,133 @@ class _InsScreenState extends State<InsScreen> {
       if (c.courseType.isNotEmpty) c.courseType,
     ];
 
-    return ExpressiveCard(
-      borderRadius: 20,
-      padding: const EdgeInsets.all(14),
-      onTap: () {
-        AppHaptics.light();
-        final matched = app.findCourseForSubject(c.title);
-        if (matched != null) {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) =>
-                  CourseDetailScreen(course: matched, initialTab: 1),
-            ),
-          );
-        } else {
-          showTranscriptInfoSheet(context, c);
-        }
-      },
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SquircleIcon(
-            size: 48,
-            radius: 16,
-            iconSize: 22,
-            icon: icon,
-            backgroundColor: iconBg,
-            iconColor: iconFg,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+    final semanticSummary = [
+      c.title.isNotEmpty ? c.title : c.courseNumber,
+      if (c.courseNumber.isNotEmpty && c.title.isNotEmpty) c.courseNumber,
+      if (cleanCredit.isNotEmpty) '$cleanCredit ${s.creditsFullLabel}',
+      if (c.courseType.isNotEmpty) c.courseType,
+      if (c.grade.isNotEmpty) '${s.letterGrading}: ${c.grade}',
+      if (pts != null) s.ptsLabel(pts),
+      if (showSemester && c.semester.isNotEmpty) c.semester,
+      if (c.professor.isNotEmpty) c.professor,
+    ].join(', ');
+
+    return FocusTraversalGroup(
+      child: Semantics(
+        container: true,
+        button: true,
+        label: semanticSummary,
+        child: ExcludeSemantics(
+          child: ExpressiveCard(
+            borderRadius: 20,
+            padding: const EdgeInsets.all(14),
+            onTap: () {
+              AppHaptics.light();
+              final matched = app.findCourseForSubject(c.title);
+              if (matched != null) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        CourseDetailScreen(course: matched, initialTab: 1),
+                  ),
+                );
+              } else {
+                showTranscriptInfoSheet(context, c);
+              }
+            },
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  c.title.isNotEmpty ? c.title : c.courseNumber,
-                  style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                SquircleIcon(
+                  size: 48,
+                  radius: 16,
+                  iconSize: 22,
+                  icon: icon,
+                  backgroundColor: iconBg,
+                  iconColor: iconFg,
                 ),
-                if (metaParts.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    metaParts.join(' • '),
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                  ),
-                ],
-                if (c.professor.isNotEmpty ||
-                    (showSemester && c.semester.isNotEmpty)) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (showSemester && c.semester.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: cs.surfaceContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            c.semester,
-                            style: tt.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      if (c.professor.isNotEmpty)
+                      Text(
+                        c.title.isNotEmpty ? c.title : c.courseNumber,
+                        style:
+                            tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      if (metaParts.isNotEmpty) ...[
+                        const SizedBox(height: 3),
                         Text(
-                          c.professor,
-                          style: tt.labelSmall?.copyWith(
-                            color: cs.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          metaParts.join(' • '),
+                          style:
+                              tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                         ),
+                      ],
+                      if (c.professor.isNotEmpty ||
+                          (showSemester && c.semester.isNotEmpty)) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (showSemester && c.semester.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: cs.surfaceContainer,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  c.semester,
+                                  style: tt.labelSmall?.copyWith(
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            if (c.professor.isNotEmpty)
+                              Text(
+                                c.professor,
+                                style: tt.labelSmall?.copyWith(
+                                  color: cs.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
-                ],
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    ExpressivePill(
+                      label: c.grade,
+                      backgroundColor: badgeBg,
+                      foregroundColor: badgeFg,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 13, vertical: 6),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    if (pts != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        s.ptsLabel(pts),
+                        style:
+                            tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              ExpressivePill(
-                label: c.grade,
-                backgroundColor: badgeBg,
-                foregroundColor: badgeFg,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-              ),
-              if (pts != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  s.ptsLabel(pts),
-                  style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ],
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }

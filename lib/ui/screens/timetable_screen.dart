@@ -55,55 +55,78 @@ class _TimetableScreenState extends State<TimetableScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: TextField(
-                      autofocus: true,
-                      decoration: InputDecoration(
-                        hintText: app.s.searchGroup,
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        filled: true,
-                        fillColor: sheetCs.surfaceContainerLow,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 14),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide: BorderSide.none,
+                    child: Semantics(
+                      label: app.s.searchGroup,
+                      child: TextField(
+                        autofocus: true,
+                        decoration: InputDecoration(
+                          hintText: app.s.searchGroup,
+                          prefixIcon: const ExcludeSemantics(
+                            child: Icon(Icons.search_rounded),
+                          ),
+                          filled: true,
+                          fillColor: sheetCs.surfaceContainerLow,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 14),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide:
+                                BorderSide(color: sheetCs.primary, width: 2),
+                          ),
                         ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide:
-                              BorderSide(color: sheetCs.primary, width: 2),
-                        ),
+                        onChanged: (v) => setSheetState(() => query = v),
                       ),
-                      onChanged: (v) => setSheetState(() => query = v),
                     ),
                   ),
                   Expanded(
-                    child: ListView.builder(
-                      controller: scrollCtrl,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      itemCount: filtered.length,
-                      itemBuilder: (_, i) {
-                        final isCurrent =
-                            filtered[i] == app.settings.timetableGroup;
-                        return ListTile(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          title: Text(
-                            filtered[i],
-                            style: TextStyle(
-                              fontWeight:
-                                  isCurrent ? FontWeight.w700 : FontWeight.w500,
+                    child: filtered.isEmpty
+                        ? Semantics(
+                            container: true,
+                            liveRegion: true,
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Text(
+                                  app.s.noMatchingGroups,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
                             ),
+                          )
+                        : ListView.builder(
+                            controller: scrollCtrl,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            itemCount: filtered.length,
+                            itemBuilder: (_, i) {
+                              final isCurrent =
+                                  filtered[i] == app.settings.timetableGroup;
+                              return ListTile(
+                                selected: isCurrent,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                title: Text(
+                                  filtered[i],
+                                  style: TextStyle(
+                                    fontWeight: isCurrent
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                                trailing: isCurrent
+                                    ? ExcludeSemantics(
+                                        child: Icon(Icons.check_circle_rounded,
+                                            color: sheetCs.primary),
+                                      )
+                                    : null,
+                                onTap: () => Navigator.pop(ctx, filtered[i]),
+                              );
+                            },
                           ),
-                          trailing: isCurrent
-                              ? Icon(Icons.check_circle_rounded,
-                                  color: sheetCs.primary)
-                              : null,
-                          onTap: () => Navigator.pop(ctx, filtered[i]),
-                        );
-                      },
-                    ),
                   ),
                 ],
               ),
@@ -160,6 +183,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final s = app.s;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     final group = app.settings.timetableGroup;
     final groupEntries = group.isEmpty
@@ -222,36 +246,47 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Flexible(
-                        child: Material(
-                          color: cs.surfaceContainerHigh,
-                          shape: const StadiumBorder(),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => _pickGroup(context, app),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 9),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.groups_rounded,
-                                      size: 18, color: cs.primary),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      group,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: tt.labelMedium?.copyWith(
-                                        color: cs.primary,
-                                        fontWeight: FontWeight.w700,
+                        child: Semantics(
+                          button: true,
+                          label: '${s.groupsLabel}: $group',
+                          excludeSemantics: true,
+                          child: Material(
+                            color: cs.surfaceContainerHigh,
+                            shape: const StadiumBorder(),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => _pickGroup(context, app),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 10),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.groups_rounded,
+                                          size: 18, color: cs.primary),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          group,
+                                          maxLines: textScale > 1.3 ? 2 : 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: tt.labelMedium?.copyWith(
+                                            color: cs.primary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                      const SizedBox(width: 4),
+                                      Icon(Icons.arrow_drop_down_rounded,
+                                          size: 18, color: cs.onSurfaceVariant),
+                                    ],
                                   ),
-                                  const SizedBox(width: 4),
-                                  Icon(Icons.arrow_drop_down_rounded,
-                                      size: 18, color: cs.onSurfaceVariant),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -261,6 +296,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                       CircleActionButton(
                         icon: Icons.sync_rounded,
                         tooltip: s.refresh,
+                        loadingLabel: s.loadingLabel,
                         loading: app.isTimetableLoading,
                         backgroundColor: cs.surfaceContainerHigh,
                         onPressed: () => app.syncTimetable(),
@@ -281,13 +317,15 @@ class _TimetableScreenState extends State<TimetableScreen> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SquircleIcon(
-                                size: 36,
-                                radius: 11,
-                                iconSize: 18,
-                                icon: Icons.auto_awesome_rounded,
-                                backgroundColor: cs.primaryFixed,
-                                iconColor: cs.onPrimaryFixed,
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 36,
+                                  radius: 11,
+                                  iconSize: 18,
+                                  icon: Icons.auto_awesome_rounded,
+                                  backgroundColor: cs.primaryFixed,
+                                  iconColor: cs.onPrimaryFixed,
+                                ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -305,8 +343,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                     Text(
                                       s.autoGroupBannerQuestion,
                                       style: tt.bodySmall?.copyWith(
-                                        color: cs.onSecondaryContainer
-                                            .withValues(alpha: 0.85),
+                                        color: cs.onSecondaryContainer,
                                       ),
                                     ),
                                   ],
@@ -317,7 +354,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                           const SizedBox(height: 10),
                           Wrap(
                             spacing: 8,
-                            runSpacing: 6,
+                            runSpacing: 10,
                             children: [
                               FilledButton.icon(
                                 key: const ValueKey('auto_group_yes_btn'),
@@ -333,9 +370,12 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                     horizontal: 14,
                                     vertical: 8,
                                   ),
-                                  minimumSize: const Size(0, 36),
+                                  minimumSize: const Size(48, 48),
+                                  tapTargetSize: MaterialTapTargetSize.padded,
                                 ),
-                                icon: const Icon(Icons.check_rounded, size: 16),
+                                icon: const ExcludeSemantics(
+                                  child: Icon(Icons.check_rounded, size: 16),
+                                ),
                                 label: Text(
                                   s.autoGroupYesBtn,
                                   style: tt.labelMedium?.copyWith(
@@ -353,17 +393,21 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: cs.onSecondaryContainer,
                                   side: BorderSide(
-                                    color: cs.outlineVariant,
+                                    color: cs.onSecondaryContainer
+                                        .withValues(alpha: 0.55),
                                   ),
                                   shape: const StadiumBorder(),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
                                     vertical: 8,
                                   ),
-                                  minimumSize: const Size(0, 36),
+                                  minimumSize: const Size(48, 48),
+                                  tapTargetSize: MaterialTapTargetSize.padded,
                                 ),
-                                icon: const Icon(Icons.swap_horiz_rounded,
-                                    size: 16),
+                                icon: const ExcludeSemantics(
+                                  child:
+                                      Icon(Icons.swap_horiz_rounded, size: 16),
+                                ),
                                 label: Text(
                                   s.autoGroupNoBtn,
                                   style: tt.labelMedium?.copyWith(
@@ -384,29 +428,44 @@ class _TimetableScreenState extends State<TimetableScreen> {
                   ],
                   const SizedBox(height: 18),
                   ExpressiveSegmentedControl<int>(
+                    semanticsLabel: s.navTimetable,
+                    itemPadding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 10,
+                    ),
                     segments: List.generate(
                       5,
-                      (i) => ExpressiveSegment(value: i, label: s.dayLabels[i]),
+                      (i) => ExpressiveSegment(
+                        value: i,
+                        label: s.dayLabels[i],
+                        semanticLabel: s.dayFullNames[i],
+                      ),
                     ),
                     selected: _selectedDayIdx,
                     onChanged: (idx) => setState(() => _selectedDayIdx = idx),
                   ),
                   const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Row(
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Flexible(
+                            Semantics(
+                              header: true,
                               child: Text(
                                 s.dayFullNames[_selectedDayIdx],
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                                 style: tt.titleSmall
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                             ),
-                            const SizedBox(width: 8),
                             ExpressivePill(
                               label: s.classesCount(dayEntries.length),
                               backgroundColor: cs.surfaceContainerHigh,
@@ -415,15 +474,14 @@ class _TimetableScreenState extends State<TimetableScreen> {
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _formattedSelectedDate(s),
-                        style: tt.labelSmall?.copyWith(
-                          color: cs.onSurfaceVariant,
+                        Text(
+                          _formattedSelectedDate(s),
+                          style: tt.labelSmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
                   if (dayEntries.isEmpty)
@@ -465,120 +523,140 @@ class _TimetableScreenState extends State<TimetableScreen> {
       badge = idx >= 0 ? s.dayLabels[idx] : dayCode;
     }
 
-    return HeroGradientCard(
-      borderRadius: 28,
-      padding: const EdgeInsets.all(18),
-      onTap: () => _openEntryTarget(context, app, entry),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    return Semantics(
+      container: true,
+      button: true,
+      child: MergeSemantics(
+        child: HeroGradientCard(
+          borderRadius: 28,
+          padding: const EdgeInsets.all(18),
+          onTap: () => _openEntryTarget(context, app, entry),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
-                    const Icon(Icons.bolt_rounded,
-                        size: 15, color: Colors.white),
-                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 11, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.26),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const ExcludeSemantics(
+                            child: Icon(Icons.bolt_rounded,
+                                size: 15, color: Colors.white),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            badge,
+                            style: tt.labelSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     Text(
-                      badge,
+                      s.nextLesson.toUpperCase(),
                       style: tt.labelSmall?.copyWith(
                         color: Colors.white,
-                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Spacer(),
+              const SizedBox(height: 12),
               Text(
-                s.nextLesson.toUpperCase(),
-                style: tt.labelSmall?.copyWith(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  letterSpacing: 0.8,
+                entry.subject,
+                style: tt.titleLarge?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            entry.subject,
-            style: tt.titleLarge?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _heroBadge(
-                tt,
-                Icons.schedule_rounded,
-                '${entry.periodStart} – ${entry.periodEnd}',
-              ),
-              if (entry.classrooms.isNotEmpty)
-                _heroBadge(
-                  tt,
-                  Icons.location_on_outlined,
-                  entry.classrooms.join(', '),
-                ),
-            ],
-          ),
-          if (entry.teachers.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                InitialsAvatar(
-                  name: entry.teachers.first,
-                  size: 26,
-                  backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  foregroundColor: Colors.white,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    entry.teachers.join(', '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tt.labelMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _heroBadge(
+                    tt,
+                    Icons.schedule_rounded,
+                    '${entry.periodStart} – ${entry.periodEnd}',
+                    textScale,
                   ),
+                  if (entry.classrooms.isNotEmpty)
+                    _heroBadge(
+                      tt,
+                      Icons.location_on_outlined,
+                      entry.classrooms.join(', '),
+                      textScale,
+                    ),
+                ],
+              ),
+              if (entry.teachers.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: InitialsAvatar(
+                        name: entry.teachers.first,
+                        size: 26,
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        entry.teachers.join(', '),
+                        maxLines: textScale > 1.3 ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.labelMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
-          ],
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _heroBadge(TextTheme tt, IconData icon, String text) {
+  Widget _heroBadge(
+      TextTheme tt, IconData icon, String text, double textScale) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.18),
+        color: Colors.black.withValues(alpha: 0.24),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: Colors.white),
+          ExcludeSemantics(child: Icon(icon, size: 14, color: Colors.white)),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
               text,
-              maxLines: 1,
+              maxLines: textScale > 1.3 ? 2 : 1,
               overflow: TextOverflow.ellipsis,
               style: tt.labelSmall?.copyWith(color: Colors.white),
             ),
@@ -602,114 +680,126 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final roomFg = cs.onSecondaryFixed;
     final roomsText =
         e.classrooms.map(TimetableService.cleanClassroomName).join(', ');
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            width: 76,
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            decoration: BoxDecoration(
-              color: timeBg,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  e.periodStart,
-                  style: tt.titleSmall?.copyWith(
-                    color: startColor,
-                    fontWeight: FontWeight.w800,
-                  ),
+    return FocusTraversalGroup(
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 76),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                decoration: BoxDecoration(
+                  color: timeBg,
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                Container(
-                  width: 16,
-                  height: 2,
-                  margin: const EdgeInsets.symmetric(vertical: 5),
-                  decoration: BoxDecoration(
-                    color: startColor.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                Text(
-                  e.periodEnd,
-                  style: tt.labelSmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: ExpressiveCard(
-              borderRadius: 20,
-              padding: const EdgeInsets.all(16),
-              onTap: () => _openEntryTarget(context, app, e),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          e.subject,
-                          style: tt.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      e.periodStart,
+                      style: tt.titleSmall?.copyWith(
+                        color: startColor,
+                        fontWeight: FontWeight.w800,
                       ),
-                      if (e.classrooms.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        ExpressivePill(
-                          label: e.classrooms.join(', '),
-                          backgroundColor: roomBg,
-                          foregroundColor: roomFg,
-                          fontWeight: FontWeight.w700,
-                          onLongPress: () async {
-                            AppHaptics.medium();
-                            await Clipboard.setData(
-                                ClipboardData(text: roomsText));
-                            if (context.mounted) {
-                              showQuickToast(context, s.copiedToast(roomsText));
-                            }
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                  if (e.teachers.isNotEmpty) ...[
-                    const SizedBox(height: 10),
+                    ),
+                    Container(
+                      width: 16,
+                      height: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 5),
+                      decoration: BoxDecoration(
+                        color: startColor.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    Text(
+                      e.periodEnd,
+                      style: tt.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ExpressiveCard(
+                borderRadius: 20,
+                padding: const EdgeInsets.all(16),
+                onTap: () => _openEntryTarget(context, app, e),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.person_outline_rounded,
-                          size: 16,
-                          color: cs.secondary,
-                        ),
-                        const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            e.teachers.join(', '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: tt.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
+                            e.subject,
+                            style: tt.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
+                        if (e.classrooms.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          ExpressivePill(
+                            label: e.classrooms.join(', '),
+                            semanticLabel:
+                                '${s.classroomLabel}: ${e.classrooms.join(', ')}',
+                            semanticHint: s.tapToCopyHint,
+                            backgroundColor: roomBg,
+                            foregroundColor: roomFg,
+                            fontWeight: FontWeight.w700,
+                            onTap: () async {
+                              AppHaptics.medium();
+                              await Clipboard.setData(
+                                  ClipboardData(text: roomsText));
+                              if (context.mounted) {
+                                showQuickToast(
+                                    context, s.copiedToast(roomsText));
+                              }
+                            },
+                          ),
+                        ],
                       ],
                     ),
+                    if (e.teachers.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          ExcludeSemantics(
+                            child: Icon(
+                              Icons.person_outline_rounded,
+                              size: 16,
+                              color: cs.secondary,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              e.teachers.join(', '),
+                              maxLines: textScale > 1.3 ? 2 : 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tt.labelSmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -67,16 +67,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    InitialsAvatar(
-                      name: displayName,
-                      imagePath: app.profileAvatarPath,
-                      size: 72,
+                    ExcludeSemantics(
+                      child: InitialsAvatar(
+                        name: displayName,
+                        imagePath: app.profileAvatarPath,
+                        size: 72,
+                      ),
                     ),
                     const SizedBox(height: 12),
-                    Text(
-                      s.avatarSheetTitle,
-                      style:
-                          tt.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        s.avatarSheetTitle,
+                        style: tt.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -150,6 +155,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           }
                         },
                         style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                           shape: const StadiumBorder(),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
@@ -176,6 +183,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             }
                           },
                           style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            tapTargetSize: MaterialTapTargetSize.padded,
                             shape: const StadiumBorder(),
                             padding: const EdgeInsets.symmetric(vertical: 14),
                           ),
@@ -195,44 +204,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       },
     );
-  }
-
-  Future<void> _showInsPasswordDialog(
-      BuildContext context, AppState app) async {
-    final ctrl =
-        TextEditingController(text: app.credentials?.insPassword ?? '');
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(app.s.changeInsPassword),
-        content: TextField(
-          controller: ctrl,
-          obscureText: true,
-          decoration: InputDecoration(
-            labelText: app.s.insPasswordOptional,
-            helperText: app.s.insPasswordHintOverride,
-            helperMaxLines: 2,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(app.s.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: Text(app.s.save),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    if (saved != null) {
-      await app.saveInsPassword(saved);
-    }
   }
 
   Future<void> _confirmLogout(BuildContext context, AppState app) async {
@@ -295,9 +266,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            s.navSettings,
-            style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+          Semantics(
+            header: true,
+            child: Text(
+              s.navSettings,
+              style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
           const SizedBox(height: 2),
           Text(
@@ -313,21 +287,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                GestureDetector(
-                  onLongPress: studentId.isEmpty
-                      ? null
-                      : () async {
-                          AppHaptics.medium();
-                          await Clipboard.setData(
-                              ClipboardData(text: studentId));
-                          if (context.mounted) {
-                            showQuickToast(context, s.copiedToast(studentId));
-                          }
-                        },
-                  child: Row(
-                    children: [
-                      Tooltip(
+                Row(
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: s.avatarSheetTitle,
+                      excludeSemantics: true,
+                      child: Tooltip(
                         message: s.avatarSheetTitle,
+                        excludeFromSemantics: true,
                         child: Material(
                           color: Colors.transparent,
                           shape: const CircleBorder(),
@@ -348,95 +316,125 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            displayName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            gradeYear.isNotEmpty
+                                ? 'Student ID: $studentId • ${s.yearLabel(gradeYear)}'
+                                : 'Student ID: $studentId',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.bodySmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (studentId.isNotEmpty)
+                      IconButton(
+                        tooltip: s.copyStudentId,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        icon: Icon(
+                          Icons.copy_rounded,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        onPressed: () async {
+                          AppHaptics.medium();
+                          await Clipboard.setData(
+                              ClipboardData(text: studentId));
+                          if (context.mounted) {
+                            showQuickToast(context, s.copiedToast(studentId));
+                          }
+                        },
+                      ),
+                  ],
+                ),
+                _divider(cs),
+                MergeSemantics(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => showInsPasswordDialog(context, app),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
                           children: [
-                            Text(
-                              displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: tt.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
+                            ExcludeSemantics(
+                              child: SquircleIcon(
+                                size: 40,
+                                radius: 14,
+                                iconSize: 20,
+                                icon: Icons.key_rounded,
+                                backgroundColor: cs.primaryFixed,
+                                iconColor: cs.onPrimaryFixed,
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              gradeYear.isNotEmpty
-                                  ? 'Student ID: $studentId • ${s.yearLabel(gradeYear)}'
-                                  : 'Student ID: $studentId',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: tt.bodySmall?.copyWith(
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.changeInsPassword,
+                                    style: tt.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    s.updateInsSub,
+                                    style: tt.bodySmall?.copyWith(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ExpressivePill(
+                              icon: hasCustomIns
+                                  ? Icons.check_circle_rounded
+                                  : Icons.sync_rounded,
+                              label: hasCustomIns
+                                  ? s.insOverrideBadge
+                                  : s.insAutoPasswordBadge,
+                              backgroundColor: hasCustomIns
+                                  ? cs.primaryFixed
+                                  : cs.secondaryFixed,
+                              foregroundColor: hasCustomIns
+                                  ? cs.onPrimaryFixed
+                                  : cs.onSecondaryFixed,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            const SizedBox(width: 6),
+                            ExcludeSemantics(
+                              child: Icon(
+                                Icons.edit_outlined,
+                                size: 18,
                                 color: cs.onSurfaceVariant,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                _divider(cs),
-                InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => _showInsPasswordDialog(context, app),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        SquircleIcon(
-                          size: 40,
-                          radius: 14,
-                          iconSize: 20,
-                          icon: Icons.key_rounded,
-                          backgroundColor: cs.primaryFixed,
-                          iconColor: cs.onPrimaryFixed,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                s.changeInsPassword,
-                                style: tt.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                s.updateInsSub,
-                                style: tt.bodySmall?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ExpressivePill(
-                          icon: hasCustomIns
-                              ? Icons.check_circle_rounded
-                              : Icons.sync_rounded,
-                          label: hasCustomIns
-                              ? s.insOverrideBadge
-                              : s.insAutoPasswordBadge,
-                          backgroundColor: hasCustomIns
-                              ? cs.primaryFixed
-                              : cs.secondaryFixed,
-                          foregroundColor: hasCustomIns
-                              ? cs.onPrimaryFixed
-                              : cs.onSecondaryFixed,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        const SizedBox(width: 6),
-                        Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ],
                     ),
                   ),
                 ),
@@ -455,18 +453,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.palette_outlined, size: 20, color: cs.primary),
+                    ExcludeSemantics(
+                      child: Icon(Icons.palette_outlined,
+                          size: 20, color: cs.primary),
+                    ),
                     const SizedBox(width: 8),
-                    Text(
-                      s.themeModeTitle,
-                      style: tt.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Text(
+                        s.themeModeTitle,
+                        style: tt.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
                 ExpressiveSegmentedControl<String>(
+                  semanticsLabel: s.themeModeTitle,
                   segments: [
                     ExpressiveSegment(
                       value: 'system',
@@ -491,194 +495,189 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 if (!isIos) ...[
                   _divider(cs),
-                  Row(
-                    children: [
-                      SquircleIcon(
-                        size: 40,
-                        radius: 14,
-                        iconSize: 20,
-                        icon: Icons.wallpaper_rounded,
-                        backgroundColor: cs.primaryFixed,
-                        iconColor: cs.onPrimaryFixed,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              s.matchWallpaperTitle,
-                              style: tt.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              s.matchWallpaperSub,
-                              style: tt.bodySmall?.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Switch(
-                        value: settings.dynamicColor,
-                        onChanged: (v) => app.updateSettings(
-                          settings.copyWith(dynamicColor: v),
-                        ),
-                      ),
-                    ],
+                  _buildSwitchRow(
+                    icon: Icons.wallpaper_rounded,
+                    title: s.matchWallpaperTitle,
+                    subtitle: s.matchWallpaperSub,
+                    value: settings.dynamicColor,
+                    onChanged: (v) => app.updateSettings(
+                      settings.copyWith(dynamicColor: v),
+                    ),
+                    cs: cs,
+                    tt: tt,
                   ),
                 ],
                 _divider(cs),
-                Row(
-                  children: [
-                    SquircleIcon(
-                      size: 40,
-                      radius: 14,
-                      iconSize: 20,
-                      icon: Icons.language_rounded,
-                      backgroundColor: cs.primaryFixed,
-                      iconColor: cs.onPrimaryFixed,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.displayLanguageTitle,
-                            style: tt.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            s.displayLanguageSub,
-                            style: tt.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ExpressiveSegmentedControl<String>(
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final textScale =
+                        MediaQuery.textScalerOf(context).scale(1.0);
+                    final stackVertical =
+                        textScale > 1.3 || constraints.maxWidth < 330;
+                    final langControl = ExpressiveSegmentedControl<String>(
                       expand: false,
+                      semanticsLabel: s.displayLanguageTitle,
                       itemPadding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 7),
                       segments: const [
-                        ExpressiveSegment(value: 'ru', label: 'RU'),
-                        ExpressiveSegment(value: 'en', label: 'EN'),
+                        ExpressiveSegment(
+                          value: 'ru',
+                          label: 'RU',
+                          semanticLabel: 'Русский',
+                        ),
+                        ExpressiveSegment(
+                          value: 'en',
+                          label: 'EN',
+                          semanticLabel: 'English',
+                        ),
                       ],
                       selected: settings.language,
                       onChanged: (lang) => app.updateSettings(
                         settings.copyWith(language: lang),
                       ),
-                    ),
-                  ],
-                ),
-                _divider(cs),
-                Row(
-                  children: [
-                    SquircleIcon(
-                      size: 40,
-                      radius: 14,
-                      iconSize: 20,
-                      icon: Icons.vibration_rounded,
-                      backgroundColor: cs.primaryFixed,
-                      iconColor: cs.onPrimaryFixed,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.hapticsTitle,
-                            style: tt.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                    );
+
+                    final labelRow = Row(
+                      children: [
+                        ExcludeSemantics(
+                          child: SquircleIcon(
+                            size: 40,
+                            radius: 14,
+                            iconSize: 20,
+                            icon: Icons.language_rounded,
+                            backgroundColor: cs.primaryFixed,
+                            iconColor: cs.onPrimaryFixed,
                           ),
-                          Text(
-                            s.hapticsSub,
-                            style: tt.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                s.displayLanguageTitle,
+                                style: tt.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                s.displayLanguageSub,
+                                style: tt.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+
+                    if (stackVertical) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          labelRow,
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: langControl,
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Switch(
-                      key: const ValueKey('switch_haptics'),
-                      value: settings.hapticsEnabled,
-                      onChanged: (v) async {
-                        await app.updateSettings(
-                          settings.copyWith(hapticsEnabled: v),
-                        );
-                        if (v) AppHaptics.medium();
-                      },
-                    ),
-                  ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        Expanded(child: labelRow),
+                        const SizedBox(width: 8),
+                        langControl,
+                      ],
+                    );
+                  },
+                ),
+                _divider(cs),
+                _buildSwitchRow(
+                  switchKey: const ValueKey('switch_haptics'),
+                  icon: Icons.vibration_rounded,
+                  title: s.hapticsTitle,
+                  subtitle: s.hapticsSub,
+                  value: settings.hapticsEnabled,
+                  onChanged: (v) async {
+                    await app.updateSettings(
+                      settings.copyWith(hapticsEnabled: v),
+                    );
+                    if (v) AppHaptics.medium();
+                  },
+                  cs: cs,
+                  tt: tt,
                 ),
                 if (!isIos) ...[
                   _divider(cs),
-                  Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(14),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: const ValueKey('open_widget_gallery_btn'),
+                  MergeSemantics(
+                    child: Material(
+                      color: Colors.transparent,
                       borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        AppHaptics.light();
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const WidgetGalleryScreen(),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const ValueKey('open_widget_gallery_btn'),
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          AppHaptics.light();
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const WidgetGalleryScreen(),
+                            ),
+                          );
+                        },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 6),
+                            child: Row(
+                              children: [
+                                ExcludeSemantics(
+                                  child: SquircleIcon(
+                                    size: 40,
+                                    radius: 14,
+                                    iconSize: 20,
+                                    icon: Icons.widgets_outlined,
+                                    backgroundColor: cs.primaryFixed,
+                                    iconColor: cs.onPrimaryFixed,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s.homeWidgetsTitle,
+                                        style: tt.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        s.homeWidgetsSub,
+                                        style: tt.bodySmall?.copyWith(
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 20,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        );
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 6),
-                        child: Row(
-                          children: [
-                            SquircleIcon(
-                              size: 40,
-                              radius: 14,
-                              iconSize: 20,
-                              icon: Icons.widgets_outlined,
-                              backgroundColor: cs.primaryFixed,
-                              iconColor: cs.onPrimaryFixed,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    s.homeWidgetsTitle,
-                                    style: tt.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    s.homeWidgetsSub,
-                                    style: tt.bodySmall?.copyWith(
-                                      color: cs.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ],
                         ),
                       ),
                     ),
@@ -697,85 +696,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    SquircleIcon(
-                      size: 40,
-                      radius: 14,
-                      iconSize: 20,
-                      icon: Icons.timer_outlined,
-                      backgroundColor: cs.primaryFixed,
-                      iconColor: cs.onPrimaryFixed,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.deadlineRemindersTitle,
-                            style: tt.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            s.deadlineRemindersSub,
-                            style: tt.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Switch(
-                      value: settings.notifyAssignments,
-                      onChanged: (v) => app.updateSettings(
-                        settings.copyWith(notifyAssignments: v),
-                      ),
-                    ),
-                  ],
+                _buildSwitchRow(
+                  icon: Icons.timer_outlined,
+                  title: s.deadlineRemindersTitle,
+                  subtitle: s.deadlineRemindersSub,
+                  value: settings.notifyAssignments,
+                  onChanged: (v) => app.updateSettings(
+                    settings.copyWith(notifyAssignments: v),
+                  ),
+                  cs: cs,
+                  tt: tt,
                 ),
                 _divider(cs),
-                Row(
-                  children: [
-                    SquircleIcon(
-                      size: 40,
-                      radius: 14,
-                      iconSize: 20,
-                      icon: Icons.notifications_active_outlined,
-                      backgroundColor: cs.primaryFixed,
-                      iconColor: cs.onPrimaryFixed,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.classRemindersTitle,
-                            style: tt.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            s.classRemindersBefore(
-                                settings.reminderOffsetMinutes),
-                            style: tt.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Switch(
-                      value: settings.notifyTimetable,
-                      onChanged: (v) => app.updateSettings(
-                        settings.copyWith(notifyTimetable: v),
-                      ),
-                    ),
-                  ],
+                _buildSwitchRow(
+                  icon: Icons.notifications_active_outlined,
+                  title: s.classRemindersTitle,
+                  subtitle:
+                      s.classRemindersBefore(settings.reminderOffsetMinutes),
+                  value: settings.notifyTimetable,
+                  onChanged: (v) => app.updateSettings(
+                    settings.copyWith(notifyTimetable: v),
+                  ),
+                  cs: cs,
+                  tt: tt,
                 ),
                 if (settings.notifyTimetable) ...[
                   const SizedBox(height: 10),
@@ -783,21 +726,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     alignment: Alignment.centerRight,
                     child: ExpressiveSegmentedControl<int>(
                       expand: false,
+                      scrollable: true,
+                      semanticsLabel: s.classRemindersTitle,
                       itemPadding: const EdgeInsets.symmetric(
                         horizontal: 11,
                         vertical: 6,
                       ),
                       segments: [
                         ExpressiveSegment(
-                            value: 5, label: s.isRu ? '5м' : '5m'),
+                          value: 5,
+                          label: s.isRu ? '5м' : '5m',
+                          semanticLabel: s.isRu ? '5 минут' : '5 minutes',
+                        ),
                         ExpressiveSegment(
-                            value: 10, label: s.isRu ? '10м' : '10m'),
+                          value: 10,
+                          label: s.isRu ? '10м' : '10m',
+                          semanticLabel: s.isRu ? '10 минут' : '10 minutes',
+                        ),
                         ExpressiveSegment(
-                            value: 15, label: s.isRu ? '15м' : '15m'),
+                          value: 15,
+                          label: s.isRu ? '15м' : '15m',
+                          semanticLabel: s.isRu ? '15 минут' : '15 minutes',
+                        ),
                         ExpressiveSegment(
-                            value: 30, label: s.isRu ? '30м' : '30m'),
+                          value: 30,
+                          label: s.isRu ? '30м' : '30m',
+                          semanticLabel: s.isRu ? '30 минут' : '30 minutes',
+                        ),
                         ExpressiveSegment(
-                            value: 60, label: s.isRu ? '1ч' : '1h'),
+                          value: 60,
+                          label: s.isRu ? '1ч' : '1h',
+                          semanticLabel: s.isRu ? '1 час' : '1 hour',
+                        ),
                       ],
                       selected: settings.reminderOffsetMinutes,
                       onChanged: (m) => app.updateSettings(
@@ -808,44 +768,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
                 if (!isIos) ...[
                   _divider(cs),
-                  Row(
-                    children: [
-                      SquircleIcon(
-                        size: 40,
-                        radius: 14,
-                        iconSize: 20,
-                        icon: Icons.sync_rounded,
-                        backgroundColor: cs.primaryFixed,
-                        iconColor: cs.onPrimaryFixed,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              s.autoCheckTasksTitle,
-                              style: tt.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              s.autoCheckTasksSub,
-                              style: tt.bodySmall?.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Switch(
-                        value: settings.bgSyncEnabled,
-                        onChanged: (v) => app.updateSettings(
-                          settings.copyWith(bgSyncEnabled: v),
-                        ),
-                      ),
-                    ],
+                  _buildSwitchRow(
+                    icon: Icons.sync_rounded,
+                    title: s.autoCheckTasksTitle,
+                    subtitle: s.autoCheckTasksSub,
+                    value: settings.bgSyncEnabled,
+                    onChanged: (v) => app.updateSettings(
+                      settings.copyWith(bgSyncEnabled: v),
+                    ),
+                    cs: cs,
+                    tt: tt,
                   ),
                   if (settings.bgSyncEnabled) ...[
                     const SizedBox(height: 10),
@@ -853,15 +785,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       alignment: Alignment.centerRight,
                       child: ExpressiveSegmentedControl<int>(
                         expand: false,
+                        scrollable: true,
+                        semanticsLabel: s.autoCheckTasksTitle,
                         itemPadding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 6),
                         segments: [
                           ExpressiveSegment(
-                              value: 1, label: s.isRu ? '1ч' : '1h'),
+                            value: 1,
+                            label: s.isRu ? '1ч' : '1h',
+                            semanticLabel: s.isRu ? '1 час' : '1 hour',
+                          ),
                           ExpressiveSegment(
-                              value: 2, label: s.isRu ? '2ч' : '2h'),
+                            value: 2,
+                            label: s.isRu ? '2ч' : '2h',
+                            semanticLabel: s.isRu ? '2 часа' : '2 hours',
+                          ),
                           ExpressiveSegment(
-                              value: 4, label: s.isRu ? '4ч' : '4h'),
+                            value: 4,
+                            label: s.isRu ? '4ч' : '4h',
+                            semanticLabel: s.isRu ? '4 часа' : '4 hours',
+                          ),
                         ],
                         selected: settings.bgSyncIntervalHours,
                         onChanged: (h) => app.updateSettings(
@@ -872,135 +815,127 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ],
                 _divider(cs),
-                Row(
-                  children: [
-                    SquircleIcon(
-                      size: 40,
-                      radius: 14,
-                      iconSize: 20,
-                      icon: Icons.grade_outlined,
-                      backgroundColor: cs.primaryFixed,
-                      iconColor: cs.onPrimaryFixed,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.gradeAlertsTitle,
-                            style: tt.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            s.gradeAlertsSub,
-                            style: tt.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Switch(
-                      value: settings.notifyGrades,
-                      onChanged: (v) {
-                        AppHaptics.selection();
-                        app.updateSettings(
-                          settings.copyWith(notifyGrades: v),
-                        );
-                      },
-                    ),
-                  ],
+                _buildSwitchRow(
+                  icon: Icons.grade_outlined,
+                  title: s.gradeAlertsTitle,
+                  subtitle: s.gradeAlertsSub,
+                  value: settings.notifyGrades,
+                  onChanged: (v) {
+                    AppHaptics.selection();
+                    app.updateSettings(
+                      settings.copyWith(notifyGrades: v),
+                    );
+                  },
+                  cs: cs,
+                  tt: tt,
                 ),
                 _divider(cs),
-                Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('test_notifications_btn'),
+                MergeSemantics(
+                  child: Material(
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      AppHaptics.light();
-                      showNotificationDiagnosticsSheet(context, app);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 6),
-                      child: Row(
-                        children: [
-                          SquircleIcon(
-                            size: 40,
-                            radius: 14,
-                            iconSize: 20,
-                            icon: Icons.notifications_paused_outlined,
-                            backgroundColor: cs.primaryFixed,
-                            iconColor: cs.onPrimaryFixed,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  s.testNotificationsTitle,
-                                  style: tt.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('test_notifications_btn'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        AppHaptics.light();
+                        showNotificationDiagnosticsSheet(context, app);
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 6),
+                          child: Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 40,
+                                  radius: 14,
+                                  iconSize: 20,
+                                  icon: Icons.notifications_paused_outlined,
+                                  backgroundColor: cs.primaryFixed,
+                                  iconColor: cs.onPrimaryFixed,
                                 ),
-                                Text(
-                                  s.testNotificationsSub,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.testNotificationsTitle,
+                                      style: tt.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      s.testNotificationsSub,
+                                      style: tt.bodySmall?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 8),
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 20,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
                 _divider(cs),
-                SizedBox(
-                  height: 46,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
                   child: FilledButton.tonal(
-                    onPressed:
-                        app.isSyncing ? null : () => app.syncEverything(),
+                    onPressed: app.isSyncing ? null : () => app.syncEverything(),
                     style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      tapTargetSize: MaterialTapTargetSize.padded,
                       backgroundColor: cs.primaryFixed,
                       foregroundColor: cs.onPrimaryFixed,
                       shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (app.isSyncing)
                           SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: cs.onPrimaryFixed,
+                            child: ExcludeSemantics(
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: cs.onPrimaryFixed,
+                              ),
                             ),
                           )
                         else
-                          const Icon(Icons.refresh_rounded, size: 18),
+                          const ExcludeSemantics(
+                            child: Icon(Icons.refresh_rounded, size: 18),
+                          ),
                         const SizedBox(width: 8),
-                        Text(
-                          s.refreshAllNow,
-                          style: tt.titleSmall?.copyWith(
-                            color: cs.onPrimaryFixed,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            s.refreshAllNow,
+                            textAlign: TextAlign.center,
+                            style: tt.titleSmall?.copyWith(
+                              color: cs.onPrimaryFixed,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -1017,68 +952,102 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ExpressiveCard(
             borderRadius: 24,
             padding: const EdgeInsets.all(16),
-            child: Material(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                key: const ValueKey('settings_ai_config_tile'),
+            child: MergeSemantics(
+              child: Material(
+                color: Colors.transparent,
                 borderRadius: BorderRadius.circular(14),
-                onTap: () {
-                  AppHaptics.selection();
-                  showAiConfigSheet(context);
-                },
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                  child: Row(
-                    children: [
-                      SquircleIcon(
-                        size: 40,
-                        radius: 14,
-                        iconSize: 20,
-                        icon: Icons.auto_awesome_rounded,
-                        backgroundColor: cs.primaryFixed,
-                        iconColor: cs.onPrimaryFixed,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              s.aiAssistantTitle,
-                              style: tt.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: const ValueKey('settings_ai_config_tile'),
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    AppHaptics.selection();
+                    showAiConfigSheet(context);
+                  },
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 6),
+                      child: Builder(
+                        builder: (context) {
+                          final textScale =
+                              MediaQuery.textScalerOf(context).scale(1.0);
+                          final aiBadge = ExpressivePill(
+                            label: settings.isAiConfigured
+                                ? s.aiConfiguredBadge
+                                : s.aiNotConfiguredBadge,
+                            backgroundColor: settings.isAiConfigured
+                                ? cs.secondaryFixed
+                                : cs.surfaceContainerHigh,
+                            foregroundColor: settings.isAiConfigured
+                                ? cs.onSecondaryFixed
+                                : cs.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          );
+                          final aiInfoRow = Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 40,
+                                  radius: 14,
+                                  iconSize: 20,
+                                  icon: Icons.auto_awesome_rounded,
+                                  backgroundColor: cs.primaryFixed,
+                                  iconColor: cs.onPrimaryFixed,
+                                ),
                               ),
-                            ),
-                            Text(
-                              settings.isAiConfigured
-                                  ? '${AiReviewService.presetFor(settings.aiProvider).label} • ${settings.aiModel}'
-                                  : s.aiAssistantSub,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: tt.bodySmall?.copyWith(
-                                color: cs.onSurfaceVariant,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.aiAssistantTitle,
+                                      style: tt.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      settings.isAiConfigured
+                                          ? '${AiReviewService.presetFor(settings.aiProvider).label} • ${settings.aiModel}'
+                                          : s.aiAssistantSub,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: tt.bodySmall?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
+                              if (textScale <= 1.3) ...[
+                                const SizedBox(width: 8),
+                                ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 140),
+                                  child: aiBadge,
+                                ),
+                              ],
+                            ],
+                          );
+                          if (textScale > 1.3) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                aiInfoRow,
+                                const SizedBox(height: 8),
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 52),
+                                  child: aiBadge,
+                                ),
+                              ],
+                            );
+                          }
+                          return aiInfoRow;
+                        },
                       ),
-                      const SizedBox(width: 8),
-                      ExpressivePill(
-                        label: settings.isAiConfigured
-                            ? s.aiConfiguredBadge
-                            : s.aiNotConfiguredBadge,
-                        backgroundColor: settings.isAiConfigured
-                            ? cs.secondaryFixed
-                            : cs.surfaceContainerHigh,
-                        foregroundColor: settings.isAiConfigured
-                            ? cs.onSecondaryFixed
-                            : cs.onSurfaceVariant,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -1094,491 +1063,568 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('check_updates_btn'),
+                MergeSemantics(
+                  child: Material(
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
-                    onTap: app.isCheckingUpdate
-                        ? null
-                        : () async {
-                            AppHaptics.light();
-                            final res = await app.checkForUpdate();
-                            if (!context.mounted) return;
-                            if (res.status == UpdateCheckStatus.available &&
-                                res.release != null) {
-                              await showUpdateAvailableSheet(
-                                  context, res.release!);
-                            } else if (res.status ==
-                                UpdateCheckStatus.upToDate) {
-                              showQuickToast(context, s.upToDateToast);
-                            } else if (res.status ==
-                                UpdateCheckStatus.unavailable) {
-                              showQuickToast(context, s.updateRepoPrivateToast);
-                            } else {
-                              showQuickToast(context, s.updateCheckFailedToast);
-                            }
-                          },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 6),
-                      child: Row(
-                        children: [
-                          SquircleIcon(
-                            size: 40,
-                            radius: 14,
-                            iconSize: 20,
-                            icon: Icons.system_update_rounded,
-                            backgroundColor: cs.primaryFixed,
-                            iconColor: cs.onPrimaryFixed,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  s.checkUpdatesTitle,
-                                  style: tt.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('check_updates_btn'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () async {
+                        if (app.isCheckingUpdate) return;
+                        AppHaptics.light();
+                        final res = await app.checkForUpdate();
+                        if (!context.mounted) return;
+                        if (res.status == UpdateCheckStatus.available &&
+                            res.release != null) {
+                          await showUpdateAvailableSheet(
+                              context, res.release!);
+                        } else if (res.status == UpdateCheckStatus.upToDate) {
+                          showQuickToast(context, s.upToDateToast);
+                        } else if (res.status ==
+                            UpdateCheckStatus.unavailable) {
+                          showQuickToast(context, s.updateRepoPrivateToast);
+                        } else {
+                          showQuickToast(context, s.updateCheckFailedToast);
+                        }
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 6),
+                          child: Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 40,
+                                  radius: 14,
+                                  iconSize: 20,
+                                  icon: Icons.system_update_rounded,
+                                  backgroundColor: cs.primaryFixed,
+                                  iconColor: cs.onPrimaryFixed,
                                 ),
-                                Text(
-                                  s.checkUpdatesSub(
-                                      UpdateService.currentVersion),
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          if (app.isCheckingUpdate)
-                            SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: cs.primary,
                               ),
-                            )
-                          else if (app.availableUpdate != null)
-                            ExpressivePill(
-                              label: s.updateAvailableBadge(
-                                  app.availableUpdate!.version),
-                              backgroundColor: cs.primary,
-                              foregroundColor: cs.onPrimary,
-                              fontWeight: FontWeight.w700,
-                            )
-                          else
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                              color: cs.onSurfaceVariant,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                _divider(cs),
-                Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('settings_drafts_btn'),
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      AppHaptics.selection();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const DraftsScreen(),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.checkUpdatesTitle,
+                                      style: tt.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      s.checkUpdatesSub(
+                                          UpdateService.currentVersion),
+                                      style: tt.bodySmall?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              if (app.isCheckingUpdate)
+                                SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: cs.primary,
+                                    semanticsLabel: s.loadingLabel,
+                                  ),
+                                )
+                              else if (app.availableUpdate != null)
+                                ExpressivePill(
+                                  label: s.updateAvailableBadge(
+                                      app.availableUpdate!.version),
+                                  backgroundColor: cs.primary,
+                                  foregroundColor: cs.onPrimary,
+                                  fontWeight: FontWeight.w700,
+                                )
+                              else
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 20,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 6),
-                      child: Row(
-                        children: [
-                          SquircleIcon(
-                            size: 40,
-                            radius: 14,
-                            iconSize: 20,
-                            icon: Icons.folder_copy_outlined,
-                            backgroundColor: cs.primaryFixed,
-                            iconColor: cs.onPrimaryFixed,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  s.draftsTitle,
-                                  style: tt.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  s.draftsSub,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          if (app.totalDraftsCount > 0)
-                            ExpressivePill(
-                              label: '${app.totalDraftsCount}',
-                              backgroundColor: cs.tertiaryFixed,
-                              foregroundColor: cs.onTertiaryFixed,
-                              fontWeight: FontWeight.w700,
-                            )
-                          else
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                              color: cs.onSurfaceVariant,
-                            ),
-                        ],
                       ),
                     ),
                   ),
                 ),
                 _divider(cs),
-                Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('settings_doc_scanner_btn'),
+                MergeSemantics(
+                  child: Material(
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      AppHaptics.selection();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const DocumentScannerScreen(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('settings_drafts_btn'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        AppHaptics.selection();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const DraftsScreen(),
+                          ),
+                        );
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 6),
+                          child: Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 40,
+                                  radius: 14,
+                                  iconSize: 20,
+                                  icon: Icons.folder_copy_outlined,
+                                  backgroundColor: cs.primaryFixed,
+                                  iconColor: cs.onPrimaryFixed,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.draftsTitle,
+                                      style: tt.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      s.draftsSub,
+                                      style: tt.bodySmall?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              if (app.totalDraftsCount > 0)
+                                Semantics(
+                                  label: s.draftsCountLabel(
+                                      app.totalDraftsCount),
+                                  excludeSemantics: true,
+                                  child: ExpressivePill(
+                                    label: '${app.totalDraftsCount}',
+                                    backgroundColor: cs.tertiaryFixed,
+                                    foregroundColor: cs.onTertiaryFixed,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                )
+                              else
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 20,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 6),
-                      child: Row(
-                        children: [
-                          SquircleIcon(
-                            size: 40,
-                            radius: 14,
-                            iconSize: 20,
-                            icon: Icons.document_scanner_outlined,
-                            backgroundColor: cs.primaryFixed,
-                            iconColor: cs.onPrimaryFixed,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  s.docScannerTitle,
-                                  style: tt.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  s.docScannerSub,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 20,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ],
                       ),
                     ),
                   ),
                 ),
                 _divider(cs),
-                Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('privacy_policy_btn'),
+                MergeSemantics(
+                  child: Material(
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      AppHaptics.selection();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const PrivacyPolicyScreen(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('settings_doc_scanner_btn'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        AppHaptics.selection();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const DocumentScannerScreen(),
+                          ),
+                        );
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 6),
+                          child: Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 40,
+                                  radius: 14,
+                                  iconSize: 20,
+                                  icon: Icons.document_scanner_outlined,
+                                  backgroundColor: cs.primaryFixed,
+                                  iconColor: cs.onPrimaryFixed,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.docScannerTitle,
+                                      style: tt.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      s.docScannerSub,
+                                      style: tt.bodySmall?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 6),
-                      child: Row(
-                        children: [
-                          SquircleIcon(
-                            size: 40,
-                            radius: 14,
-                            iconSize: 20,
-                            icon: Icons.verified_user_outlined,
-                            backgroundColor: cs.primaryFixed,
-                            iconColor: cs.onPrimaryFixed,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  s.privacyPolicyTitle,
-                                  style: tt.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  s.privacyPolicySub,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 20,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ],
                       ),
                     ),
                   ),
                 ),
                 _divider(cs),
-                Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('settings_logs_btn'),
+                MergeSemantics(
+                  child: Material(
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      AppHaptics.selection();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const LogsScreen(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('privacy_policy_btn'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        AppHaptics.selection();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PrivacyPolicyScreen(),
+                          ),
+                        );
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 6),
+                          child: Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 40,
+                                  radius: 14,
+                                  iconSize: 20,
+                                  icon: Icons.verified_user_outlined,
+                                  backgroundColor: cs.primaryFixed,
+                                  iconColor: cs.onPrimaryFixed,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.privacyPolicyTitle,
+                                      style: tt.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      s.privacyPolicySub,
+                                      style: tt.bodySmall?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 6),
-                      child: Row(
-                        children: [
-                          SquircleIcon(
-                            size: 40,
-                            radius: 14,
-                            iconSize: 20,
-                            icon: Icons.bug_report_outlined,
-                            backgroundColor: cs.primaryFixed,
-                            iconColor: cs.onPrimaryFixed,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  s.logsTitle,
-                                  style: tt.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  s.logsSub,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          ExpressivePill(
-                            label: app.settings.diagnosticsEnabled
-                                ? s.logsStatusOn
-                                : s.logsStatusOff,
-                            backgroundColor: app.settings.diagnosticsEnabled
-                                ? cs.primaryFixed
-                                : cs.surfaceContainerHigh,
-                            foregroundColor: app.settings.diagnosticsEnabled
-                                ? cs.onPrimaryFixed
-                                : cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ],
                       ),
                     ),
                   ),
                 ),
                 _divider(cs),
-                Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: const ValueKey('github_repo_btn'),
+                MergeSemantics(
+                  child: Material(
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      AppHaptics.selection();
-                      launchUrl(
-                        Uri.parse(UpdateService.repoWebUrl),
-                        mode: LaunchMode.externalApplication,
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 6),
-                      child: Row(
-                        children: [
-                          SquircleIcon(
-                            size: 40,
-                            radius: 14,
-                            iconSize: 20,
-                            icon: Icons.code_rounded,
-                            backgroundColor: cs.primaryFixed,
-                            iconColor: cs.onPrimaryFixed,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('settings_logs_btn'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        AppHaptics.selection();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const LogsScreen(),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  s.githubRepoTitle,
-                                  style: tt.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                        );
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 6),
+                          child: Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 40,
+                                  radius: 14,
+                                  iconSize: 20,
+                                  icon: Icons.bug_report_outlined,
+                                  backgroundColor: cs.primaryFixed,
+                                  iconColor: cs.onPrimaryFixed,
                                 ),
-                                Text(
-                                  s.githubRepoSub,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.logsTitle,
+                                      style: tt.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      s.logsSub,
+                                      style: tt.bodySmall?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 8),
+                              ExpressivePill(
+                                label: app.settings.diagnosticsEnabled
+                                    ? s.logsStatusOn
+                                    : s.logsStatusOff,
+                                backgroundColor:
+                                    app.settings.diagnosticsEnabled
+                                        ? cs.primaryFixed
+                                        : cs.surfaceContainerHigh,
+                                foregroundColor:
+                                    app.settings.diagnosticsEnabled
+                                        ? cs.onPrimaryFixed
+                                        : cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.open_in_new_rounded,
-                            size: 18,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
                 _divider(cs),
-                Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
+                MergeSemantics(
+                  child: Material(
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () async {
-                      await app.clearCache();
-                      await _loadCacheSize();
-                      if (context.mounted) {
-                        showQuickToast(context, s.cacheCleared);
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 6),
-                      child: Row(
-                        children: [
-                          SquircleIcon(
-                            size: 40,
-                            radius: 14,
-                            iconSize: 20,
-                            icon: Icons.delete_sweep_outlined,
-                            backgroundColor: cs.errorContainer,
-                            iconColor: cs.onErrorContainer,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  s.clearOfflineCacheTitle,
-                                  style: tt.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const ValueKey('github_repo_btn'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        AppHaptics.selection();
+                        launchUrl(
+                          Uri.parse(UpdateService.repoWebUrl),
+                          mode: LaunchMode.externalApplication,
+                        );
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 6),
+                          child: Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 40,
+                                  radius: 14,
+                                  iconSize: 20,
+                                  icon: Icons.code_rounded,
+                                  backgroundColor: cs.primaryFixed,
+                                  iconColor: cs.onPrimaryFixed,
                                 ),
-                                Text(
-                                  _cacheBytes > 0
-                                      ? s.offlineCacheSub(
-                                          formatFileSize(_cacheBytes))
-                                      : s.offlineCache,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.githubRepoTitle,
+                                      style: tt.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      s.githubRepoSub,
+                                      style: tt.bodySmall?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 8),
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 18,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.delete_outline_rounded,
-                            size: 20,
-                            color: cs.error,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
                 _divider(cs),
-                SizedBox(
-                  height: 50,
+                MergeSemantics(
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () async {
+                        await app.clearCache();
+                        await _loadCacheSize();
+                        if (context.mounted) {
+                          showQuickToast(context, s.cacheCleared);
+                        }
+                      },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 6),
+                          child: Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: SquircleIcon(
+                                  size: 40,
+                                  radius: 14,
+                                  iconSize: 20,
+                                  icon: Icons.delete_sweep_outlined,
+                                  backgroundColor: cs.errorContainer,
+                                  iconColor: cs.onErrorContainer,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.clearOfflineCacheTitle,
+                                      style: tt.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      _cacheBytes > 0
+                                          ? s.offlineCacheSub(
+                                              formatFileSize(_cacheBytes))
+                                          : s.offlineCache,
+                                      style: tt.bodySmall?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 20,
+                                  color: cs.error,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                _divider(cs),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 50),
                   child: FilledButton.tonal(
                     onPressed: () => _confirmLogout(context, app),
                     style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 50),
+                      tapTargetSize: MaterialTapTargetSize.padded,
                       backgroundColor: cs.errorContainer,
                       foregroundColor: cs.onErrorContainer,
                       shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.logout_rounded, size: 20),
+                        const ExcludeSemantics(
+                          child: Icon(Icons.logout_rounded, size: 20),
+                        ),
                         const SizedBox(width: 8),
-                        Text(
-                          s.logoutPortal,
-                          style: tt.titleSmall?.copyWith(
-                            color: cs.onErrorContainer,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            s.logoutPortal,
+                            textAlign: TextAlign.center,
+                            style: tt.titleSmall?.copyWith(
+                              color: cs.onErrorContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -1591,32 +1637,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 22),
 
           // ── FOOTER ───────────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.school_outlined,
-                size: 14,
-                color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  s.appVersionFooter,
+          MergeSemantics(
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.school_outlined,
+                        size: 14,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        s.appVersionFooter,
+                        textAlign: TextAlign.center,
+                        style: tt.labelSmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  s.localStorageFooter,
                   textAlign: TextAlign.center,
-                  style: tt.labelSmall?.copyWith(
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.75),
+                  style: tt.bodySmall?.copyWith(
+                    color: cs.onSurfaceVariant,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            s.localStorageFooter,
-            textAlign: TextAlign.center,
-            style: tt.bodySmall?.copyWith(
-              color: cs.onSurfaceVariant.withValues(alpha: 0.55),
+              ],
             ),
           ),
         ],
@@ -1624,15 +1678,81 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildSwitchRow({
+    Key? switchKey,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    required ColorScheme cs,
+    required TextTheme tt,
+  }) {
+    return MergeSemantics(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Row(
+            children: [
+              ExcludeSemantics(
+                child: SquircleIcon(
+                  size: 40,
+                  radius: 14,
+                  iconSize: 20,
+                  icon: icon,
+                  backgroundColor: cs.primaryFixed,
+                  iconColor: cs.onPrimaryFixed,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: tt.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: tt.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Switch(
+                key: switchKey,
+                value: value,
+                onChanged: onChanged,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _sectionLabel(TextTheme tt, ColorScheme cs, String text) {
     return Padding(
       padding: const EdgeInsets.only(left: 6, bottom: 8),
-      child: Text(
-        text.toUpperCase(),
-        style: tt.labelMedium?.copyWith(
-          color: cs.onSurfaceVariant,
-          letterSpacing: 0.8,
-          fontWeight: FontWeight.w700,
+      child: Semantics(
+        header: true,
+        label: text,
+        child: ExcludeSemantics(
+          child: Text(
+            text.toUpperCase(),
+            style: tt.labelMedium?.copyWith(
+              color: cs.onSurfaceVariant,
+              letterSpacing: 0.8,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
       ),
     );

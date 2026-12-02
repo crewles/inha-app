@@ -56,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(
-        color: cs.onSurfaceVariant.withValues(alpha: 0.55),
+        color: cs.onSurfaceVariant.withValues(alpha: 0.85),
         fontWeight: FontWeight.w400,
       ),
       filled: true,
@@ -129,303 +129,397 @@ class _LoginScreenState extends State<LoginScreen> {
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: Form(
                     key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Center(
-                          child: InhaEmblem(
-                            size: 80,
-                            radius: 26,
-                            showVerifiedBadge: true,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Text(
-                          s.appTitle,
-                          textAlign: TextAlign.center,
-                          style: tt.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Text(
-                            s.loginTagline,
-                            textAlign: TextAlign.center,
-                            style: tt.bodyMedium?.copyWith(
-                              color: cs.onSurfaceVariant,
+                    child: AutofillGroup(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Center(
+                            child: ExcludeSemantics(
+                              child: InhaEmblem(
+                                size: 80,
+                                radius: 26,
+                                showVerifiedBadge: true,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 24),
-                        ExpressiveCard(
-                          borderRadius: 28,
-                          padding: const EdgeInsets.all(22),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    s.studentIdLabel,
-                                    style: tt.labelMedium?.copyWith(
-                                      color: cs.onSurface,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
+                          const SizedBox(height: 18),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              s.appTitle,
+                              textAlign: TextAlign.center,
+                              style: tt.headlineMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Text(
+                              s.loginTagline,
+                              textAlign: TextAlign.center,
+                              style: tt.bodyMedium?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          ExpressiveCard(
+                            borderRadius: 28,
+                            padding: const EdgeInsets.all(22),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 8,
+                                    runSpacing: 4,
                                     children: [
-                                      Icon(Icons.school_outlined,
-                                          size: 14, color: cs.primary),
-                                      const SizedBox(width: 4),
                                       Text(
-                                        s.portalIdTag,
-                                        style: tt.labelSmall?.copyWith(
-                                          color: cs.primary,
+                                        s.studentIdLabel,
+                                        style: tt.labelMedium?.copyWith(
+                                          color: cs.onSurface,
                                           fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          ExcludeSemantics(
+                                            child: Icon(Icons.school_outlined,
+                                                size: 14, color: cs.primary),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            s.portalIdTag,
+                                            style: tt.labelSmall?.copyWith(
+                                              color: cs.primary,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Semantics(
+                                  label: '${s.studentIdLabel}, ${s.portalIdTag}',
+                                  child: TextFormField(
+                                    controller: _studentIdCtrl,
+                                    autofillHints: const [
+                                      AutofillHints.username
+                                    ],
+                                    textInputAction: TextInputAction.next,
+                                    style: tt.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    decoration: _fieldDecoration(
+                                      cs: cs,
+                                      hint: s.enterStudentIdHint,
+                                      prefixIcon: Icons.badge_outlined,
+                                    ),
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty)
+                                            ? s.fieldRequired
+                                            : null,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: Wrap(
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    children: [
+                                      Text(
+                                        s.eclassPassword,
+                                        style: tt.labelMedium?.copyWith(
+                                          color: cs.onSurface,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Text(
+                                        s.requiredTag,
+                                        style: tt.labelSmall?.copyWith(
+                                          color: cs.onSurfaceVariant
+                                              .withValues(alpha: 0.85),
                                         ),
                                       ),
                                     ],
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              TextFormField(
-                                controller: _studentIdCtrl,
-                                textInputAction: TextInputAction.next,
-                                style: tt.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
                                 ),
-                                decoration: _fieldDecoration(
-                                  cs: cs,
-                                  hint: s.enterStudentIdHint,
-                                  prefixIcon: Icons.badge_outlined,
-                                ),
-                                validator: (v) =>
-                                    (v == null || v.trim().isEmpty)
-                                        ? s.fieldRequired
-                                        : null,
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    s.eclassPassword,
-                                    style: tt.labelMedium?.copyWith(
-                                      color: cs.onSurface,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(
-                                    s.requiredTag,
-                                    style: tt.labelSmall?.copyWith(
-                                      color: cs.onSurfaceVariant
-                                          .withValues(alpha: 0.75),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              TextFormField(
-                                controller: _eclassPwCtrl,
-                                obscureText: _obscureEclass,
-                                textInputAction: TextInputAction.done,
-                                onFieldSubmitted: (_) => _submit(),
-                                decoration: _fieldDecoration(
-                                  cs: cs,
-                                  hint: s.enterEclassPasswordHint,
-                                  prefixIcon: Icons.lock_outline_rounded,
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _obscureEclass
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                      size: 20,
-                                      color: cs.onSurfaceVariant,
-                                    ),
-                                    onPressed: () => setState(
-                                        () => _obscureEclass = !_obscureEclass),
-                                  ),
-                                ),
-                                validator: (v) => (v == null || v.isEmpty)
-                                    ? s.fieldRequired
-                                    : null,
-                              ),
-                              const SizedBox(height: 14),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: cs.surfaceContainerLow,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.sync_rounded,
-                                        size: 16, color: cs.secondary),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        s.loginSamePasswordNote,
-                                        style: tt.bodySmall?.copyWith(
+                                const SizedBox(height: 8),
+                                Semantics(
+                                  label:
+                                      '${s.eclassPassword}, ${s.requiredTag}',
+                                  child: TextFormField(
+                                    controller: _eclassPwCtrl,
+                                    obscureText: _obscureEclass,
+                                    autofillHints: const [
+                                      AutofillHints.password
+                                    ],
+                                    textInputAction: TextInputAction.done,
+                                    onFieldSubmitted: (_) => _submit(),
+                                    decoration: _fieldDecoration(
+                                      cs: cs,
+                                      hint: s.enterEclassPasswordHint,
+                                      prefixIcon: Icons.lock_outline_rounded,
+                                      suffixIcon: IconButton(
+                                        tooltip: _obscureEclass
+                                            ? s.showPassword
+                                            : s.hidePassword,
+                                        icon: Icon(
+                                          _obscureEclass
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                          size: 20,
                                           color: cs.onSurfaceVariant,
                                         ),
+                                        onPressed: () => setState(() =>
+                                            _obscureEclass = !_obscureEclass),
                                       ),
                                     ),
-                                  ],
+                                    validator: (v) => (v == null || v.isEmpty)
+                                        ? s.fieldRequired
+                                        : null,
+                                  ),
                                 ),
-                              ),
-                              if (_error != null) ...[
                                 const SizedBox(height: 14),
                                 Container(
-                                  padding: const EdgeInsets.all(12),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: cs.errorContainer,
+                                    color: cs.surfaceContainerLow,
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: Row(
                                     children: [
-                                      Icon(Icons.error_outline_rounded,
-                                          size: 18, color: cs.onErrorContainer),
+                                      ExcludeSemantics(
+                                        child: Icon(Icons.sync_rounded,
+                                            size: 16, color: cs.secondary),
+                                      ),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
-                                          _error!,
+                                          s.loginSamePasswordNote,
                                           style: tt.bodySmall?.copyWith(
-                                            color: cs.onErrorContainer,
-                                            fontWeight: FontWeight.w600,
+                                            color: cs.onSurfaceVariant,
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ],
-                              const SizedBox(height: 20),
-                              SizedBox(
-                                height: 52,
-                                child: FilledButton(
+                                if (_error != null) ...[
+                                  const SizedBox(height: 14),
+                                  Semantics(
+                                    container: true,
+                                    liveRegion: true,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: cs.errorContainer,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          ExcludeSemantics(
+                                            child: Icon(
+                                                Icons.error_outline_rounded,
+                                                size: 18,
+                                                color: cs.onErrorContainer),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              _error!,
+                                              style: tt.bodySmall?.copyWith(
+                                                color: cs.onErrorContainer,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 20),
+                                FilledButton(
                                   onPressed: _loading ? null : _submit,
                                   style: FilledButton.styleFrom(
+                                    minimumSize:
+                                        const Size(double.infinity, 52),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 14),
                                     backgroundColor: cs.primary,
                                     foregroundColor: cs.onPrimary,
                                     shape: const StadiumBorder(),
                                   ),
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       if (_loading) ...[
                                         SizedBox(
                                           width: 18,
                                           height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: cs.onPrimary,
+                                          child: ExcludeSemantics(
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: cs.onPrimary,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 10),
-                                        Text(
-                                          s.signingIn,
-                                          style: tt.labelLarge?.copyWith(
-                                            color: cs.onPrimary,
-                                            fontWeight: FontWeight.w700,
+                                        Flexible(
+                                          child: Text(
+                                            s.signingIn,
+                                            textAlign: TextAlign.center,
+                                            style: tt.labelLarge?.copyWith(
+                                              color: cs.onPrimary,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
                                         ),
                                       ] else ...[
-                                        Text(
-                                          s.signIn,
-                                          style: tt.labelLarge?.copyWith(
-                                            color: cs.onPrimary,
-                                            fontWeight: FontWeight.w700,
+                                        Flexible(
+                                          child: Text(
+                                            s.signIn,
+                                            textAlign: TextAlign.center,
+                                            style: tt.labelLarge?.copyWith(
+                                              color: cs.onPrimary,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 8),
-                                        const Icon(Icons.arrow_forward_rounded,
-                                            size: 19),
+                                        const ExcludeSemantics(
+                                          child: Icon(
+                                              Icons.arrow_forward_rounded,
+                                              size: 19),
+                                        ),
                                       ],
                                     ],
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Center(
-                          child: ExpressiveSegmentedControl<String>(
-                            expand: false,
-                            activeColor: cs.primaryFixed,
-                            activeForeground: cs.onPrimaryFixed,
-                            itemPadding: const EdgeInsets.symmetric(
-                                horizontal: 24, vertical: 9),
-                            segments: const [
-                              ExpressiveSegment(value: 'ru', label: 'RU'),
-                              ExpressiveSegment(value: 'en', label: 'EN'),
-                            ],
-                            selected: app.settings.language,
-                            onChanged: (lang) => app.updateSettings(
-                              app.settings.copyWith(language: lang),
+                              ],
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        Center(
-                          child: TextButton.icon(
-                            key: const ValueKey('login_privacy_btn'),
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const PrivacyPolicyScreen(),
-                              ),
-                            ),
-                            icon: const Icon(Icons.verified_user_outlined,
-                                size: 16),
-                            label: Text(
-                              s.privacyPolicyTitle,
-                              style: tt.labelMedium?.copyWith(
-                                color: cs.primary,
-                                fontWeight: FontWeight.w700,
+                          const SizedBox(height: 18),
+                          Center(
+                            child: ExpressiveSegmentedControl<String>(
+                              expand: false,
+                              semanticsLabel: s.languageLabel,
+                              activeColor: cs.primaryFixed,
+                              activeForeground: cs.onPrimaryFixed,
+                              itemPadding: const EdgeInsets.symmetric(
+                                  horizontal: 24, vertical: 9),
+                              segments: const [
+                                ExpressiveSegment(
+                                  value: 'ru',
+                                  label: 'RU',
+                                  semanticLabel: 'Русский',
+                                ),
+                                ExpressiveSegment(
+                                  value: 'en',
+                                  label: 'EN',
+                                  semanticLabel: 'English',
+                                ),
+                              ],
+                              selected: app.settings.language,
+                              onChanged: (lang) => app.updateSettings(
+                                app.settings.copyWith(language: lang),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.account_balance_outlined,
-                              size: 14,
-                              color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                s.campusFooter,
-                                textAlign: TextAlign.center,
-                                style: tt.bodySmall?.copyWith(
-                                  color: cs.onSurfaceVariant
-                                      .withValues(alpha: 0.75),
+                          const SizedBox(height: 10),
+                          Center(
+                            child: TextButton(
+                              key: const ValueKey('login_privacy_btn'),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                                tapTargetSize: MaterialTapTargetSize.padded,
+                              ),
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const PrivacyPolicyScreen(),
                                 ),
                               ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ExcludeSemantics(
+                                    child: Icon(Icons.verified_user_outlined,
+                                        size: 16, color: cs.primary),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      s.privacyPolicyTitle,
+                                      textAlign: TextAlign.center,
+                                      style: tt.labelMedium?.copyWith(
+                                        color: cs.primary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          s.appVersion,
-                          textAlign: TextAlign.center,
-                          style: tt.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant.withValues(alpha: 0.55),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 12),
+                          MergeSemantics(
+                            child: Column(
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    ExcludeSemantics(
+                                      child: Icon(
+                                        Icons.account_balance_outlined,
+                                        size: 14,
+                                        color: cs.onSurfaceVariant
+                                            .withValues(alpha: 0.85),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        s.campusFooter,
+                                        textAlign: TextAlign.center,
+                                        style: tt.bodySmall?.copyWith(
+                                          color: cs.onSurfaceVariant
+                                              .withValues(alpha: 0.85),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  s.appVersion,
+                                  textAlign: TextAlign.center,
+                                  style: tt.labelSmall?.copyWith(
+                                    color: cs.onSurfaceVariant
+                                        .withValues(alpha: 0.85),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

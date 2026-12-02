@@ -131,8 +131,12 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
         actions: [
           CircleActionButton(
             key: const ValueKey('open_drafts_btn'),
-            icon: Icons.folder_copy_outlined,
-            tooltip: s.draftsTitle,
+            icon: app.totalDraftsCount > 0
+                ? Icons.folder_special_outlined
+                : Icons.folder_copy_outlined,
+            tooltip: app.totalDraftsCount > 0
+                ? '${s.draftsTitle} (${app.totalDraftsCount})'
+                : s.draftsTitle,
             backgroundColor: app.totalDraftsCount > 0
                 ? cs.primaryFixed
                 : cs.surfaceContainer,
@@ -152,6 +156,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
           CircleActionButton(
             icon: Icons.refresh_rounded,
             tooltip: s.refresh,
+            loadingLabel: s.loadingLabel,
             loading: app.isSyncing,
             onPressed: () {
               AppHaptics.selection();
@@ -166,28 +171,38 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                Text(
-                  s.navAssignments,
-                  style: tt.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
+                Semantics(
+                  header: true,
+                  child: Text(
+                    s.navAssignments,
+                    style: tt.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: cs.primaryContainer,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '$pendingCount',
-                    style: tt.labelSmall?.copyWith(
-                      color: cs.onPrimaryContainer,
-                      fontWeight: FontWeight.w800,
+                Semantics(
+                  label: s.assignmentsAttention(pendingCount),
+                  child: ExcludeSemantics(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$pendingCount',
+                        style: tt.labelSmall?.copyWith(
+                          color: cs.onPrimaryContainer,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -200,189 +215,226 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
             ),
             if (totalCount > 0 || hidden.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Material(
-                key: const ValueKey('completion_pace_card'),
-                color: cs.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(24),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () {
-                    AppHaptics.light();
-                    showCompletionBreakdownSheet(
-                      context,
-                      activeAssignments: active,
-                      hiddenCount: hidden.length,
-                      courses: app.courses,
-                      onSelectFilter: (id) => setState(() => _filter = id),
-                      onOpenCourse: (c) => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              CourseDetailScreen(course: c, initialTab: 0),
-                        ),
-                      ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.verified_rounded,
-                                    size: 18, color: cs.primary),
-                                const SizedBox(width: 6),
-                                Text(
-                                  s.completionPace,
-                                  style: tt.labelMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Row(
-                              children: [
-                                Text(
-                                  s.percentFinished(pct),
-                                  style: tt.labelMedium?.copyWith(
-                                    color: cs.primary,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(width: 2),
-                                Icon(Icons.chevron_right_rounded,
-                                    size: 16, color: cs.primary),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: LinearProgressIndicator(
-                            value: totalCount > 0
-                                ? (submittedCount / totalCount).clamp(0.0, 1.0)
-                                : 0.0,
-                            minHeight: 8,
-                            backgroundColor: cs.surfaceContainerHighest,
-                            color: cs.primary,
+              Semantics(
+                container: true,
+                button: true,
+                label: '${s.completionPace}, ${s.percentFinished(pct)}, '
+                    '${s.completedOf(submittedCount, totalCount)}, '
+                    '${s.dueIn7Days(dueSoonCount)}',
+                hint: s.tapToFilterHint,
+                child: Material(
+                  key: const ValueKey('completion_pace_card'),
+                  color: cs.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(24),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      AppHaptics.light();
+                      showCompletionBreakdownSheet(
+                        context,
+                        activeAssignments: active,
+                        hiddenCount: hidden.length,
+                        courses: app.courses,
+                        onSelectFilter: (id) => setState(() => _filter = id),
+                        onOpenCourse: (c) => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                CourseDetailScreen(course: c, initialTab: 0),
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      );
+                    },
+                    child: ExcludeSemantics(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
                           children: [
-                            Text(
-                              s.completedOf(submittedCount, totalCount),
-                              style: tt.labelSmall?.copyWith(
-                                color: cs.onSurfaceVariant,
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 4,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.verified_rounded,
+                                          size: 18, color: cs.primary),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          s.completionPace,
+                                          style: tt.labelMedium?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        s.percentFinished(pct),
+                                        style: tt.labelMedium?.copyWith(
+                                          color: cs.primary,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Icon(Icons.chevron_right_rounded,
+                                          size: 16, color: cs.primary),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
-                            Text(
-                              s.dueIn7Days(dueSoonCount),
-                              style: tt.labelSmall?.copyWith(
-                                color: cs.onSurfaceVariant,
+                            const SizedBox(height: 10),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: LinearProgressIndicator(
+                                value: totalCount > 0
+                                    ? (submittedCount / totalCount)
+                                        .clamp(0.0, 1.0)
+                                    : 0.0,
+                                semanticsLabel: s.completionPace,
+                                semanticsValue: '$pct%',
+                                minHeight: 8,
+                                backgroundColor: cs.surfaceContainerHighest,
+                                color: cs.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                spacing: 8,
+                                runSpacing: 4,
+                                children: [
+                                  Text(
+                                    s.completedOf(submittedCount, totalCount),
+                                    style: tt.labelSmall?.copyWith(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  Text(
+                                    s.dueIn7Days(dueSoonCount),
+                                    style: tt.labelSmall?.copyWith(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ],
-            const SizedBox(height: 14),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _filterChip(
-                    key: const ValueKey('filter_pending'),
-                    id: 'pending',
-                    activeFilter: effectiveFilter,
-                    label: '${s.filterPending} ($pendingCount)',
-                    icon: Icons.hourglass_top_rounded,
-                    cs: cs,
-                    tt: tt,
-                  ),
-                  const SizedBox(width: 8),
-                  _filterChip(
-                    key: const ValueKey('filter_submitted'),
-                    id: 'submitted',
-                    activeFilter: effectiveFilter,
-                    label: '${s.filterSubmitted} ($submittedCount)',
-                    icon: Icons.check_circle_outline_rounded,
-                    cs: cs,
-                    tt: tt,
-                  ),
-                  const SizedBox(width: 8),
-                  _filterChip(
-                    key: const ValueKey('filter_graded'),
-                    id: 'graded',
-                    activeFilter: effectiveFilter,
-                    label: '${s.filterGraded} ($gradedCount)',
-                    icon: Icons.grade_outlined,
-                    cs: cs,
-                    tt: tt,
-                  ),
-                  const SizedBox(width: 8),
-                  _filterChip(
-                    key: const ValueKey('filter_all'),
-                    id: 'all',
-                    activeFilter: effectiveFilter,
-                    label: '${s.filterAll} ($totalCount)',
-                    cs: cs,
-                    tt: tt,
-                  ),
-                  if (hidden.isNotEmpty) ...[
-                    const SizedBox(width: 8),
+            const SizedBox(height: 10),
+            FocusTraversalGroup(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
                     _filterChip(
-                      key: const ValueKey('filter_hidden'),
-                      id: 'hidden',
+                      key: const ValueKey('filter_pending'),
+                      id: 'pending',
                       activeFilter: effectiveFilter,
-                      label: '${s.hiddenFilter} (${hidden.length})',
-                      icon: Icons.visibility_off_outlined,
+                      label: '${s.filterPending} ($pendingCount)',
+                      icon: Icons.hourglass_top_rounded,
                       cs: cs,
                       tt: tt,
                     ),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                      key: const ValueKey('filter_submitted'),
+                      id: 'submitted',
+                      activeFilter: effectiveFilter,
+                      label: '${s.filterSubmitted} ($submittedCount)',
+                      icon: Icons.check_circle_outline_rounded,
+                      cs: cs,
+                      tt: tt,
+                    ),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                      key: const ValueKey('filter_graded'),
+                      id: 'graded',
+                      activeFilter: effectiveFilter,
+                      label: '${s.filterGraded} ($gradedCount)',
+                      icon: Icons.grade_outlined,
+                      cs: cs,
+                      tt: tt,
+                    ),
+                    const SizedBox(width: 8),
+                    _filterChip(
+                      key: const ValueKey('filter_all'),
+                      id: 'all',
+                      activeFilter: effectiveFilter,
+                      label: '${s.filterAll} ($totalCount)',
+                      cs: cs,
+                      tt: tt,
+                    ),
+                    if (hidden.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      _filterChip(
+                        key: const ValueKey('filter_hidden'),
+                        id: 'hidden',
+                        activeFilter: effectiveFilter,
+                        label: '${s.hiddenFilter} (${hidden.length})',
+                        icon: Icons.visibility_off_outlined,
+                        cs: cs,
+                        tt: tt,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             if (filtered.isEmpty)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHigh,
-                        shape: BoxShape.circle,
+              Semantics(
+                container: true,
+                liveRegion: true,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
+                  child: Column(
+                    children: [
+                      ExcludeSemantics(
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: cs.surfaceContainerHigh,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(Icons.task_alt_rounded,
+                              size: 32, color: cs.primary),
+                        ),
                       ),
-                      child: Icon(Icons.task_alt_rounded,
-                          size: 32, color: cs.primary),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      s.allCaughtUpTitle,
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(height: 12),
+                      Text(
+                        s.allCaughtUpTitle,
+                        textAlign: TextAlign.center,
+                        style: tt.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      s.allCaughtUpBody,
-                      textAlign: TextAlign.center,
-                      style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        s.allCaughtUpBody,
+                        textAlign: TextAlign.center,
+                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
                 ),
               )
             else
@@ -451,37 +503,62 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
     required TextTheme tt,
   }) {
     final selected = activeFilter == id;
-    return Material(
-      key: key,
-      color: selected ? cs.primary : cs.surfaceContainer,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          AppHaptics.selection();
-          setState(() => _filter = id);
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 16,
-                  color: selected ? cs.onPrimary : cs.onSurfaceVariant,
+    final chipIcon = icon ?? (selected ? Icons.check_rounded : null);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        key: key,
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: () {
+            AppHaptics.selection();
+            setState(() => _filter = id);
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: Material(
+                color: selected ? cs.primary : cs.surfaceContainer,
+                shape: StadiumBorder(
+                  side: selected
+                      ? BorderSide.none
+                      : BorderSide(color: cs.outlineVariant),
                 ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: tt.labelMedium?.copyWith(
-                  color: selected ? cs.onPrimary : cs.onSurfaceVariant,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (chipIcon != null) ...[
+                        ExcludeSemantics(
+                          child: Icon(
+                            chipIcon,
+                            size: 16,
+                            color: selected ? cs.onPrimary : cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        label,
+                        style: tt.labelMedium?.copyWith(
+                          color: selected ? cs.onPrimary : cs.onSurfaceVariant,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
