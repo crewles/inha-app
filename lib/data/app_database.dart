@@ -357,7 +357,7 @@ class AppDatabase {
           (map['timetable_group_auto_detected'] ?? 'false') == 'true',
       lastSyncAt: int.tryParse(map['last_sync_at'] ?? '0') ?? 0,
       hapticsEnabled: (map['haptics_enabled'] ?? 'true') == 'true',
-      diagnosticsEnabled: (map['diagnostics_enabled'] ?? 'false') == 'true',
+      diagnosticsEnabled: (map['diagnostics_enabled'] ?? 'true') == 'true',
       aiProvider: map['ai_provider'] ?? 'gemini',
       aiBaseUrl: map['ai_base_url'] ?? '',
       aiApiKey: map['ai_api_key'] ?? '',

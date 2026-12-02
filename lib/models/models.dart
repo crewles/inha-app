@@ -690,7 +690,7 @@ class AppSettings {
     this.timetableGroupAutoDetected = false,
     this.lastSyncAt = 0,
     this.hapticsEnabled = true,
-    this.diagnosticsEnabled = false,
+    this.diagnosticsEnabled = true,
     this.aiProvider = 'gemini',
     this.aiBaseUrl = '',
     this.aiApiKey = '',

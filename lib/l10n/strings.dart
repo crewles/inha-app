@@ -908,8 +908,8 @@ class S {
       ? 'Расписание, оценки и скачанные файлы хранятся на телефоне, чтобы приложение мгновенно открывалось даже без интернета.'
       : 'Your schedule, grades, and downloaded documents are saved on your phone so the app opens instantly even without internet.';
   String get privacyLogoutWipeNote => isRu
-      ? 'Полное удаление при выходе: при нажатии «Выйти из аккаунта» все пароли, история, загруженные материалы и черновики стираются с телефона.'
-      : 'Instant wipe on sign out: tapping Log out permanently removes all saved passwords, downloaded files, and drafts from your phone.';
+      ? 'Полное удаление при выходе: при нажатии «Выйти из аккаунта» все пароли, диагностические логи, загруженные материалы и черновики стираются с телефона.'
+      : 'Instant wipe on sign out: tapping Log out permanently removes all saved passwords, diagnostic logs, downloaded files, and drafts from your phone.';
   String privacyClearFilesBtn(String size) =>
       isRu ? 'Очистить сохранённые файлы ($size)' : 'Clear Saved Files ($size)';
   String get privacyCard4Overline => isRu ? 'ОТКРЫТЫЙ КОД' : 'OPEN SOURCE';
@@ -984,16 +984,16 @@ class S {
   String get draftSubmittedToast =>
       isRu ? 'Работа отправлена!' : 'Draft submitted!';
 
-  // #9 Optional Diagnostics & Logs
+  // #9 Local Diagnostics & Logs
   String get logsTitle => isRu ? 'Диагностика и логи' : 'Diagnostics & Logs';
   String get logsSub => isRu
-      ? 'Необязательный журнал ошибок без личных данных'
-      : 'Optional error log with zero personal data';
+      ? 'Локальный журнал ошибок без личных данных'
+      : 'On-device error log with zero personal data';
   String get logsOptInTitle =>
       isRu ? 'Записывать диагностические логи' : 'Record diagnostic logs';
   String get logsOptInSub => isRu
-      ? 'По умолчанию выключено — включайте только по желанию при проблемах'
-      : 'Off by default — turn on only if you want to troubleshoot issues';
+      ? 'Включено по умолчанию для диагностики ошибок — можно отключить в любой момент'
+      : 'Enabled by default for troubleshooting — can be turned off anytime';
   String get logsPrivacyNotice => isRu
       ? 'Личные данные не записываются: ваши пароли, Student ID, коды доступа и оценки автоматически скрываются (***). Логи хранятся только на телефоне и никуда не отправляются сами.'
       : 'No personal data is ever recorded: your passwords, Student ID, access tokens, and grades are automatically masked (***). Logs stay on your phone and are never sent automatically.';
@@ -1007,18 +1007,20 @@ class S {
   String get logsClearedToast => isRu ? 'Логи очищены' : 'Logs cleared';
   String get logsEmptyTitle => isRu ? 'Записей пока нет' : 'No Log Entries Yet';
   String get logsEmptySub => isRu
-      ? 'Запись диагностических логов отключена или сбоев ещё не возникало.'
-      : 'Diagnostic logging is off or no events have been recorded yet.';
+      ? 'Событий пока нет, либо запись диагностических логов отключена.'
+      : 'No events recorded yet, or diagnostic logging is turned off.';
   String get logsStatusOn => isRu ? 'Вкл' : 'ON';
   String get logsStatusOff => isRu ? 'Выкл' : 'OFF';
 
   String get crashBannerTitle =>
       isRu ? 'Обнаружен сбой в приложении' : 'Unexpected App Error Detected';
   String get crashBannerDesc => isRu
-      ? 'Рекомендуем включить логи и скопировать отчёт об ошибке, чтобы мы могли быстро её исправить. Пароли и личные данные в отчёт не попадают.'
-      : 'We strongly recommend enabling logs and copying the crash report so it can be fixed quickly. Passwords and personal data are never included.';
+      ? 'Откройте или отправьте отчёт об ошибке, чтобы мы могли быстро её исправить. Пароли и личные данные в отчёт не попадают.'
+      : 'Open or share the crash report so we can fix it quickly. Passwords and personal data are never included.';
   String get crashBannerEnableBtn =>
       isRu ? 'Включить логи и открыть отчёт' : 'Enable Logs & Open Report';
+  String get crashBannerOpenReportBtn =>
+      isRu ? 'Открыть отчёт об ошибке' : 'Open Crash Report';
   String get crashBannerViewOnlyBtn =>
       isRu ? 'Открыть без включения' : 'View Report Only';
   String get crashBannerDismissBtn => isRu ? 'Не сейчас' : 'Not Now';
@@ -1031,12 +1033,12 @@ class S {
       : 'Could not open GitHub — report copied to clipboard';
 
   String get privacyCardLogsOverline =>
-      isRu ? 'ДИАГНОСТИКА ПО ЖЕЛАНИЮ' : 'OPTIONAL DIAGNOSTICS';
+      isRu ? 'ЛОКАЛЬНАЯ ДИАГНОСТИКА' : 'LOCAL DIAGNOSTICS';
   String get privacyCardLogsTitle =>
-      isRu ? 'Логи без личных данных' : 'Optional Logs with Zero Personal Data';
+      isRu ? 'Логи без личных данных' : 'On-Device Logs with Zero Personal Data';
   String get privacyCardLogsDesc => isRu
-      ? 'Запись диагностических логов по умолчанию выключена и работает только по вашему желанию (или предлагается после сбоя). В логах никогда не сохраняются пароли, Student ID, оценки или личные данные — они автоматически вырезаются.'
-      : 'Diagnostic logging is turned off by default and is completely optional (only suggested if an error occurs). Logs never collect passwords, Student ID, grades, or personal information — any sensitive fields are automatically stripped.';
+      ? 'Локальная запись диагностических логов включена по умолчанию, чтобы быстрее находить и исправлять ошибки. Логи хранятся только на вашем телефоне, никогда не отправляются автоматически (передаются только если вы сами скопируете их или откроете отчёт) и удаляются при выходе из аккаунта. Пароли, Student ID, токены, API-ключи и личные данные автоматически вырезаются (***). Запись можно отключить или очистить в любой момент.'
+      : 'On-device diagnostic logging is enabled by default to help find and fix errors faster. Logs stay strictly on your phone, are never sent automatically (shared only if you manually copy them or open a report), and are wiped when you log out. Passwords, Student ID, access tokens, API keys, and personal data are automatically stripped (***). You can disable or clear logs at any time.';
   String get privacyOpenLogsBtn =>
       isRu ? 'Настроить диагностические логи' : 'Configure Diagnostic Logs';
 

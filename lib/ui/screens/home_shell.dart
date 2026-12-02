@@ -190,48 +190,51 @@ class HomeShell extends StatelessWidget {
                                               size: 16),
                                         ),
                                         label: Text(
-                                          s.crashBannerEnableBtn,
+                                          app.settings.diagnosticsEnabled
+                                              ? s.crashBannerOpenReportBtn
+                                              : s.crashBannerEnableBtn,
                                           style: tt.labelMedium?.copyWith(
                                             color: cs.onErrorContainer,
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ),
-                                      OutlinedButton(
-                                        onPressed: () async {
-                                          AppHaptics.selection();
-                                          await AppLogger.instance
-                                              .dismissCrashPrompt();
-                                          if (context.mounted) {
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder: (_) =>
-                                                    const LogsScreen(),
-                                              ),
-                                            );
-                                          }
-                                        },
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: cs.onErrorContainer,
-                                          side: BorderSide(
-                                            color: cs.onErrorContainer
-                                                .withValues(alpha: 0.7),
+                                      if (!app.settings.diagnosticsEnabled)
+                                        OutlinedButton(
+                                          onPressed: () async {
+                                            AppHaptics.selection();
+                                            await AppLogger.instance
+                                                .dismissCrashPrompt();
+                                            if (context.mounted) {
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      const LogsScreen(),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: cs.onErrorContainer,
+                                            side: BorderSide(
+                                              color: cs.onErrorContainer
+                                                  .withValues(alpha: 0.7),
+                                            ),
+                                            shape: const StadiumBorder(),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 8),
+                                            minimumSize: const Size(48, 48),
+                                            tapTargetSize:
+                                                MaterialTapTargetSize.padded,
                                           ),
-                                          shape: const StadiumBorder(),
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 8),
-                                          minimumSize: const Size(48, 48),
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.padded,
-                                        ),
-                                        child: Text(
-                                          s.crashBannerViewOnlyBtn,
-                                          style: tt.labelMedium?.copyWith(
-                                            color: cs.onErrorContainer,
-                                            fontWeight: FontWeight.w700,
+                                          child: Text(
+                                            s.crashBannerViewOnlyBtn,
+                                            style: tt.labelMedium?.copyWith(
+                                              color: cs.onErrorContainer,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
                                         ),
-                                      ),
                                       TextButton(
                                         key:
                                             const ValueKey('crash_dismiss_btn'),

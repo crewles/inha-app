@@ -1435,6 +1435,15 @@ void main() {
     );
     expect(find.byKey(const ValueKey('privacy_github_btn')), findsOneWidget);
 
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('privacy_open_logs_btn')),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('On-Device Logs with Zero Personal Data'), findsOneWidget);
+    expect(find.textContaining('enabled by default'), findsOneWidget);
+    expect(find.textContaining('SQLite'), findsNothing);
+    expect(find.textContaining('WorkManager'), findsNothing);
   });
 
   testWidgets(
@@ -1576,6 +1585,7 @@ void main() {
     );
 
     await AppLogger.instance.clear();
+    AppLogger.instance.enabled = true;
   });
 
   testWidgets('LogsScreen & HomeShell insistent crash prompt work cleanly',
@@ -1596,13 +1606,18 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('crash_dismiss_btn')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('crash_prompt_banner')), findsNothing);
-    expect(app.settings.diagnosticsEnabled, isFalse);
+    expect(app.settings.diagnosticsEnabled, isTrue);
 
     await tester.pumpWidget(_wrap(app, const LogsScreen()));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('logs_opt_in_switch')), findsOneWidget);
+    final optInSwitch = find.byKey(const ValueKey('logs_opt_in_switch'));
+    expect(optInSwitch, findsOneWidget);
     expect(find.byKey(const ValueKey('logs_github_issue_btn')), findsOneWidget);
     expect(find.textContaining('Simulated crash'), findsOneWidget);
+
+    await tester.tap(optInSwitch);
+    await tester.pumpAndSettle();
+    expect(app.settings.diagnosticsEnabled, isFalse);
 
     await AppLogger.instance.clear();
   });

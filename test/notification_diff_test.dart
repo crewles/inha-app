@@ -21,6 +21,7 @@ void main() {
       expect(defaults.bgSyncAttendance, isTrue);
       expect(defaults.hasAnyOnlineNotification, isTrue);
       expect(defaults.hasAnyBgSyncCheck, isTrue);
+      expect(defaults.diagnosticsEnabled, isTrue);
       expect(defaults.enabledNotificationCategoriesCount, 6);
 
       final halfHour = defaults.copyWith(bgSyncIntervalMinutes: 30);

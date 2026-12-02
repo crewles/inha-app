@@ -78,7 +78,7 @@ class AppLogger extends ChangeNotifier {
   static final RegExp _hexTokenRx = RegExp(r'\b[a-fA-F0-9]{32}\b');
   static final RegExp _studentIdRx = RegExp(r'\b[uU]\d{7}\b');
 
-  bool enabled = false;
+  bool enabled = true;
   bool hasPendingCrashPrompt = false;
   LogEntry? lastCrashEntry;
   final List<LogEntry> _entries = [];

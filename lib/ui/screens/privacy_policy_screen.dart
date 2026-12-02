@@ -445,7 +445,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Card 5 — Optional Diagnostic Logs (Zero Personal Data)
+          // Card 5 — On-Device Diagnostic Logs (Zero Personal Data)
           ExpressiveCard(
             borderRadius: 24,
             padding: const EdgeInsets.all(18),
