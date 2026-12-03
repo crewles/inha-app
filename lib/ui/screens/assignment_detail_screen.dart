@@ -32,7 +32,6 @@ class AssignmentDetailScreen extends StatefulWidget {
 class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
   final Set<String> _downloadingLinks = {};
   PlatformFile? _pickedFile;
-  bool _honorCodeChecked = false;
   bool _submitting = false;
   bool _scanning = false;
 
@@ -127,7 +126,6 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
 
     final submitSavedDraft = _pickedFile == null &&
         a.isDraft &&
-        _honorCodeChecked &&
         a.submittedFiles.isNotEmpty;
 
     if (!submitSavedDraft &&
@@ -153,7 +151,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
           assignId,
           _pickedFile!.path!,
           _pickedFile!.name,
-          submitForGrading: _honorCodeChecked,
+          submitForGrading: true,
           assignmentUrl: a.url,
         );
       }
@@ -771,30 +769,6 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      CheckboxListTile(
-                        key: const ValueKey('ad_honor_checkbox'),
-                        value: _honorCodeChecked,
-                        onChanged: _submitting
-                            ? null
-                            : (v) {
-                                AppHaptics.selection();
-                                setState(() => _honorCodeChecked = v ?? false);
-                              },
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(
-                          s.honorCodeLabel,
-                          style: tt.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        subtitle: Text(
-                          s.honorCodeSub,
-                          style: tt.bodySmall
-                              ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ),
                     ],

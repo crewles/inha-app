@@ -829,7 +829,7 @@ void main() {
   });
 
   testWidgets(
-      'AssignmentDetailScreen renders problem statement, max pts, honor code, and hide action',
+      'AssignmentDetailScreen renders problem statement, max pts, and hide action',
       (tester) async {
     final app = FakeAppState();
     await tester.pumpWidget(
@@ -844,6 +844,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('spec.pdf'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ad_honor_checkbox')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('ad_toggle_hide_btn')));
     await tester.pumpAndSettle();

@@ -430,12 +430,6 @@ class S {
   String get pickFileToUpload =>
       isRu ? 'Выбрать файл с устройства' : 'Choose solution file';
   String get changeFile => isRu ? 'Заменить файл' : 'Replace file';
-  String get honorCodeLabel => isRu
-      ? 'Подтвердить отправку на проверку'
-      : 'Submit for grading (Honor Code)';
-  String get honorCodeSub => isRu
-      ? 'Подтверждает финальную отправку работы вместо черновика'
-      : 'Finalizes submission instead of keeping a draft';
   String maxPointsLabel(String pts) => isRu ? 'Макс. $pts б.' : '$pts Pts Max';
   String dueInCountdown(int d, int h, int m) {
     if (d > 0) return isRu ? 'Осталось $dд $hч' : '${d}d ${h}h remaining';
