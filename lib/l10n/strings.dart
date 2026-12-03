@@ -1311,6 +1311,43 @@ class S {
   String get docScannerDraftSavedToast =>
       isRu ? 'Скан сохранён в черновики' : 'Scan saved to drafts';
 
+  // Assignment file picker (Scans & Drafts)
+  String get attachFromScansOrDraftsBtn =>
+      isRu ? 'Из сканов и черновиков' : 'From scans & drafts';
+  String get attachPickerTitle =>
+      isRu ? 'Выбрать из сканов и черновиков' : 'Attach from scans & drafts';
+  String get attachPickerTabAll => isRu ? 'Все' : 'All';
+  String get attachPickerTabScans => isRu ? 'Сканы' : 'Scans';
+  String get attachPickerTabDrafts => isRu ? 'Черновики' : 'Drafts';
+  String get attachPickerDraftsSection => isRu ? 'ЧЕРНОВИКИ' : 'DRAFTS';
+  String get attachPickerThisAssignmentBadge =>
+      isRu ? 'Для этого задания' : 'This assignment';
+  String get attachPickerEmptyTitle => isRu
+      ? 'Нет сохранённых сканов и черновиков'
+      : 'No saved scans or drafts yet';
+  String get attachPickerEmptySub => isRu
+      ? 'Отсканируйте документ или сохраните черновик — они появятся здесь для быстрого прикрепления.'
+      : 'Scan a document or save a draft — they will appear here for quick attachment.';
+  String get attachPickerEmptyScans =>
+      isRu ? 'Сохранённых сканов пока нет' : 'No saved scans yet';
+  String get attachPickerEmptyDrafts =>
+      isRu ? 'Сохранённых черновиков пока нет' : 'No saved drafts yet';
+  String get attachFileAttachedToast =>
+      isRu ? 'Файл прикреплён' : 'File attached';
+  String get attachSourceSheetTitle =>
+      isRu ? 'Прикрепить файл' : 'Attach file';
+  String get attachSourceDeviceTitle =>
+      isRu ? 'Выбрать с устройства' : 'Choose from device';
+  String get attachSourceDeviceSub => isRu
+      ? 'Документы, фото или архивы из памяти телефона'
+      : 'Documents, photos, or archives from storage';
+  String get attachSourceScansDraftsSub => isRu
+      ? 'Ранее отсканированные PDF и подготовленные черновики'
+      : 'Previously scanned PDFs and prepared drafts';
+  String get attachSourceScanNowSub => isRu
+      ? 'Сфотографировать и сохранить в PDF для этого задания'
+      : 'Capture pages as PDF named for this assignment';
+
   // Accessibility labels & hints
   String get showPassword => isRu ? 'Показать пароль' : 'Show password';
   String get hidePassword => isRu ? 'Скрыть пароль' : 'Hide password';
