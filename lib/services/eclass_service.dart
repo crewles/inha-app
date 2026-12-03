@@ -63,12 +63,29 @@ class EclassService {
   bool _loggedIn = false;
   final List<String> _currentCourseRawHints = [];
   int lastAssignmentsStatusFailures = 0;
+  Object? _lastWebLoginError;
 
   static bool isConnectionError(Object error) {
     if (error is SocketException) return true;
     if (error is DioException) {
       return error.type == DioExceptionType.connectionError ||
           error.error is SocketException;
+    }
+    return false;
+  }
+
+  static bool isTransientSocketAbort(Object error) {
+    if (error is HttpException) return true;
+    if (error is DioException) {
+      return error.error is HttpException;
+    }
+    return false;
+  }
+
+  static bool _isSocketError(Object error) {
+    if (error is SocketException) return true;
+    if (error is DioException) {
+      return error.error is SocketException;
     }
     return false;
   }
@@ -107,6 +124,7 @@ class EclassService {
     _apiToken = null;
     _userId = null;
     _loggedIn = false;
+    _lastWebLoginError = null;
     _currentCourseRawHints.clear();
   }
 
@@ -136,6 +154,7 @@ class EclassService {
   }
 
   Future<bool> _loginWeb(String username, String password) async {
+    _lastWebLoginError = null;
     try {
       final getRes = await requestWithRedirects<String>(
         _dio,
@@ -190,7 +209,8 @@ class EclassService {
       }
       _loggedIn = true;
       return true;
-    } catch (_) {
+    } catch (e) {
+      _lastWebLoginError = e;
       _loggedIn = false;
       return false;
     }
@@ -206,7 +226,14 @@ class EclassService {
   }
 
   Future<RedirectResponse<String>> _getAuthedHtml(String url) async {
-    await ensureWebLoggedIn();
+    final wasLoggedIn = _loggedIn;
+    final loginOk = await ensureWebLoggedIn();
+    if (!loginOk && !wasLoggedIn) {
+      final err = _lastWebLoginError;
+      if (err != null && isConnectionError(err)) {
+        throw err;
+      }
+    }
     var res = await requestWithRedirects<String>(
       _dio,
       url,
@@ -214,7 +241,8 @@ class EclassService {
     );
     if (_isLoginPage(res.finalUri, res.data ?? '') &&
         _username != null &&
-        _password != null) {
+        _password != null &&
+        (wasLoggedIn || loginOk)) {
       _loggedIn = false;
       await _cookieJar.deleteAll();
       if (await _loginWeb(_username!, _password!)) {
@@ -270,8 +298,9 @@ class EclassService {
     String function,
     Map<String, dynamic> params,
   ) async {
+    var refreshToken = false;
     for (int attempt = 0; attempt < 2; attempt++) {
-      final token = await fetchApiToken(refresh: attempt == 1);
+      final token = await fetchApiToken(refresh: refreshToken);
       if (token == null || token.isEmpty) {
         throw EclassException('eClass API token unavailable');
       }
@@ -281,11 +310,20 @@ class EclassService {
         'moodlewsrestformat': 'json',
         ...params,
       };
-      final r = await _dio.post<dynamic>(
-        '$baseUrl/webservice/rest/server.php',
-        data: payload,
-        options: Options(contentType: Headers.formUrlEncodedContentType),
-      );
+      final Response<dynamic> r;
+      try {
+        r = await _dio.post<dynamic>(
+          '$baseUrl/webservice/rest/server.php',
+          data: payload,
+          options: Options(contentType: Headers.formUrlEncodedContentType),
+        );
+      } catch (e) {
+        if (attempt == 0 && isTransientSocketAbort(e)) {
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+          continue;
+        }
+        rethrow;
+      }
       dynamic data = r.data;
       if (data is String && data.trim().isNotEmpty) {
         try {
@@ -295,6 +333,7 @@ class EclassService {
       if (data is Map && data['exception'] != null) {
         if (data['errorcode'] == 'invalidtoken' && attempt == 0) {
           _apiToken = null;
+          refreshToken = true;
           continue;
         }
         throw EclassException(
@@ -829,6 +868,9 @@ class EclassService {
   Future<List<EclassPrivateFile>> getPrivateFiles() async {
     final byId = <String, EclassPrivateFile>{};
     var anySourceSucceeded = false;
+    Object? webError;
+    Object? wsError;
+    var webReturnedLoginPage = false;
 
     void mergeAll(Iterable<EclassPrivateFile> items, {bool preferNew = false}) {
       for (final f in items) {
@@ -860,7 +902,9 @@ class EclassService {
     try {
       final resp = await _getAuthedHtml('$baseUrl/user/files.php');
       final html = resp.data ?? '';
-      if (!_isLoginPage(resp.finalUri, html)) {
+      if (_isLoginPage(resp.finalUri, html)) {
+        webReturnedLoginPage = true;
+      } else {
         anySourceSucceeded = true;
         final parsed = _parsePrivateFilesHtmlDetailed(html);
         mergeAll(parsed.files);
@@ -911,7 +955,10 @@ class EclassService {
           }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      webError = e;
+      if (isConnectionError(e)) rethrow;
+    }
 
     // 2. Fallback to Moodle WS core_files_get_files if web HTML returned empty
     if (byId.isEmpty &&
@@ -973,11 +1020,26 @@ class EclassService {
             ], preferNew: true);
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        wsError = e;
+        if (isConnectionError(e)) rethrow;
+      }
     }
 
     if (!anySourceSucceeded) {
-      throw EclassException('Could not reach eClass Private Files');
+      final details = <String>[];
+      if (webError != null) {
+        details.add('web: $webError');
+      } else if (webReturnedLoginPage) {
+        details.add(_lastWebLoginError != null
+            ? 'web: login page ($_lastWebLoginError)'
+            : 'web: login page');
+      }
+      if (wsError != null) {
+        details.add('ws: $wsError');
+      }
+      final suffix = details.isEmpty ? '' : ' (${details.join('; ')})';
+      throw EclassException('Could not reach eClass Private Files$suffix');
     }
 
     final out = byId.values.toList();
@@ -1703,6 +1765,7 @@ class EclassService {
     );
     final failedIndices = <int>[];
     Object? firstStatusError;
+    var abortedByConnectionError = false;
 
     if (fetchStatus && rawItems.isNotEmpty) {
       var cursor = 0;
@@ -1710,6 +1773,7 @@ class EclassService {
 
       Future<void> runWorker() async {
         while (true) {
+          if (abortedByConnectionError) return;
           final idx = cursor++;
           if (idx >= rawItems.length) return;
           final item = rawItems[idx];
@@ -1717,6 +1781,7 @@ class EclassService {
 
           ParsedSubmissionStatus? parsed;
           for (int attempt = 0; attempt < 2; attempt++) {
+            if (abortedByConnectionError) break;
             try {
               final st = await callWebService(
                 'mod_assign_get_submission_status',
@@ -1731,8 +1796,13 @@ class EclassService {
                   'Invalid submission status payload for assignId=${item.assignId}';
             } catch (e) {
               firstStatusError ??= e;
+              if (_isSocketError(e)) {
+                abortedByConnectionError = true;
+                break;
+              }
             }
             if (attempt == 0) {
+              if (abortedByConnectionError) break;
               await Future<void>.delayed(const Duration(milliseconds: 180));
             }
           }
@@ -1759,16 +1829,20 @@ class EclassService {
         'ECLASS',
         'Submission status API failed for ${failedIndices.length}/${rawItems.length} assignments across ${failedCourseIds.length} course(s): $firstStatusError',
       );
-      for (final cid in failedCourseIds) {
-        try {
-          final resp = await _getAuthedHtml(
-            '$baseUrl/mod/assign/index.php?id=$cid',
-          );
-          if (!_isLoginPage(resp.finalUri, resp.data ?? '')) {
-            htmlIndexByCourse[cid] =
-                parseAssignmentsIndexHtml(resp.data ?? '');
+      if (!abortedByConnectionError) {
+        for (final cid in failedCourseIds) {
+          try {
+            final resp = await _getAuthedHtml(
+              '$baseUrl/mod/assign/index.php?id=$cid',
+            );
+            if (!_isLoginPage(resp.finalUri, resp.data ?? '')) {
+              htmlIndexByCourse[cid] =
+                  parseAssignmentsIndexHtml(resp.data ?? '');
+            }
+          } catch (e) {
+            if (isConnectionError(e)) break;
           }
-        } catch (_) {}
+        }
       }
     }
 

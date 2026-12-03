@@ -66,6 +66,7 @@ class AppState extends ChangeNotifier {
   bool _autoDetectInFlight = false;
   bool _assignmentsSyncInFlight = false;
   bool _assignmentsSyncedThisSession = false;
+  bool _privateFilesSyncInFlight = false;
 
   S get s => S(settings.language);
   bool get isLoggedIn => credentials != null;
@@ -280,6 +281,7 @@ class AppState extends ChangeNotifier {
     if (isLoggedIn) {
       syncCourses(silent: true).then((_) {
         if (isLoggedIn &&
+            !isOffline &&
             !_assignmentsSyncedThisSession &&
             !_assignmentsSyncInFlight) {
           syncAllAssignments(silent: true);
@@ -716,10 +718,12 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     }
     var syncClean = false;
+    var abortedOffline = false;
     try {
       if (courses.isEmpty) {
         await syncCourses(silent: true);
       }
+      if (isOffline) return;
       final cachedById = {for (final a in allAssignments) a.id: a};
       final oldIds = allAssignments.map((a) => a.id).toSet();
       final targetCourses = visibleCourses;
@@ -748,6 +752,7 @@ class AppState extends ChangeNotifier {
       } catch (e) {
         if (EclassService.isConnectionError(e)) {
           isOffline = true;
+          abortedOffline = true;
           AppLogger.instance.warn(
             'ECLASS',
             'Assignments sync skipped: host unreachable: $e',
@@ -789,9 +794,15 @@ class AppState extends ChangeNotifier {
           }
           if (!hitConnectionError) {
             isOffline = false;
+          } else {
+            abortedOffline = true;
           }
           syncClean = perCourseFailures == 0;
         }
+      }
+
+      if (abortedOffline) {
+        return;
       }
 
       if (syncClean) {
@@ -1388,7 +1399,8 @@ class AppState extends ChangeNotifier {
   // ── eClass Private Files (/user/files.php) ──────────────────
 
   Future<void> syncPrivateFiles({bool silent = false}) async {
-    if (!isLoggedIn) return;
+    if (!isLoggedIn || _privateFilesSyncInFlight) return;
+    _privateFilesSyncInFlight = true;
     if (!silent) {
       isSyncingPrivateFiles = true;
       notifyListeners();
@@ -1397,13 +1409,23 @@ class AppState extends ChangeNotifier {
       final fetched = await eclass.getPrivateFiles();
       eclassPrivateFiles = fetched;
       await _db.saveEclassPrivateFiles(fetched);
+      isOffline = false;
       AppLogger.instance.info(
         'ECLASS',
         'Synced ${fetched.length} eClass saved files',
       );
     } catch (e) {
-      AppLogger.instance.error('ECLASS', 'syncPrivateFiles failed', e);
+      if (EclassService.isConnectionError(e)) {
+        isOffline = true;
+        AppLogger.instance.warn(
+          'ECLASS',
+          'Private files sync skipped: host unreachable: $e',
+        );
+      } else {
+        AppLogger.instance.error('ECLASS', 'syncPrivateFiles failed', e);
+      }
     } finally {
+      _privateFilesSyncInFlight = false;
       isSyncingPrivateFiles = false;
       notifyListeners();
     }
