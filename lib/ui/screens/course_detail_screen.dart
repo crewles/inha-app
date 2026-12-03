@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
@@ -11,6 +10,7 @@ import '../../services/timetable_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/app_haptics.dart';
 import '../widgets/assignment_card.dart';
+import '../widgets/assignment_file_picker_sheet.dart';
 import '../widgets/expressive_sheets.dart';
 import '../widgets/expressive_widgets.dart';
 import 'assignment_detail_screen.dart';
@@ -130,17 +130,16 @@ class _CourseDetailScreenState extends State<CourseDetailScreen>
     final s = app.s;
 
     try {
-      final picked = await FilePicker.platform.pickFiles();
-      if (picked == null || picked.files.single.path == null) return;
-      if (!mounted) return;
+      final picked = await pickFileForAssignment(context, assignment: a);
+      if (picked == null || picked.path == null || !mounted) return;
 
       setState(() => _uploadingAssignIds.add(assignId));
       showQuickToast(context, s.uploading);
 
       await app.eclass.uploadSubmission(
         assignId,
-        picked.files.single.path!,
-        picked.files.single.name,
+        picked.path!,
+        picked.name,
       );
 
       if (mounted) {
@@ -193,16 +192,32 @@ class _CourseDetailScreenState extends State<CourseDetailScreen>
       );
       if (chosen == null || !mounted) return;
 
-      final picked = await FilePicker.platform.pickFiles();
-      if (picked == null || picked.files.single.path == null) return;
+      final targetAssignment = app.allAssignments.cast<Assignment?>().firstWhere(
+            (a) => a?.assignId == chosen.id,
+            orElse: () => null,
+          ) ??
+          Assignment(
+            id: '${widget.course.id}::${chosen.id}',
+            assignId: chosen.id,
+            courseId: widget.course.id,
+            courseName: widget.course.name,
+            name: chosen.name,
+            due: '',
+            status: '',
+          );
 
-      if (!mounted) return;
+      final picked = await pickFileForAssignment(
+        context,
+        assignment: targetAssignment,
+      );
+      if (picked == null || picked.path == null || !mounted) return;
+
       showQuickToast(context, s.uploading);
 
       await app.eclass.uploadSubmission(
         chosen.id,
-        picked.files.single.path!,
-        picked.files.single.name,
+        picked.path!,
+        picked.name,
       );
 
       if (mounted) {

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../widgets/app_haptics.dart';
+import '../widgets/assignment_file_picker_sheet.dart';
 import '../widgets/expressive_widgets.dart';
 import 'assignment_detail_screen.dart';
 
@@ -78,8 +79,8 @@ class _DraftsScreenState extends State<DraftsScreen> {
   ) async {
     final assignId = a.assignId;
     if (assignId == null) return;
-    final res = await FilePicker.platform.pickFiles();
-    if (res == null || res.files.single.path == null || !mounted) return;
+    final picked = await pickFileForAssignment(context, assignment: a);
+    if (picked == null || picked.path == null || !mounted) return;
 
     final key = 'eclass::${a.id}';
     AppHaptics.medium();
@@ -87,8 +88,8 @@ class _DraftsScreenState extends State<DraftsScreen> {
     try {
       await app.eclass.uploadSubmission(
         assignId,
-        res.files.single.path!,
-        res.files.single.name,
+        picked.path!,
+        picked.name,
         submitForGrading: false,
         assignmentUrl: a.url,
       );

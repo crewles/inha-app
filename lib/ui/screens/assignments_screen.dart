@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +6,7 @@ import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../widgets/app_haptics.dart';
 import '../widgets/assignment_card.dart';
+import '../widgets/assignment_file_picker_sheet.dart';
 import '../widgets/expressive_sheets.dart';
 import '../widgets/expressive_widgets.dart';
 import 'assignment_detail_screen.dart';
@@ -50,17 +50,16 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
     final s = app.s;
 
     try {
-      final picked = await FilePicker.platform.pickFiles();
-      if (picked == null || picked.files.single.path == null) return;
-      if (!mounted) return;
+      final picked = await pickFileForAssignment(context, assignment: a);
+      if (picked == null || picked.path == null || !mounted) return;
 
       setState(() => _uploadingAssignIds.add(assignId));
       showQuickToast(context, s.uploading);
 
       await app.eclass.uploadSubmission(
         assignId,
-        picked.files.single.path!,
-        picked.files.single.name,
+        picked.path!,
+        picked.name,
       );
 
       if (!mounted) return;

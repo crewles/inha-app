@@ -2182,7 +2182,7 @@ Here is your review:
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.drag(find.byType(ListView).first, const Offset(0, -160));
+    await tester.ensureVisible(checkBtn);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('ad_ai_check_card')), findsOneWidget);
 

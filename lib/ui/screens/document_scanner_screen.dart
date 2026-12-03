@@ -196,8 +196,10 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     if (!mounted || result == null) return;
 
     final enteredName = result.name.trim();
+    final userRenamed =
+        enteredName.isNotEmpty && enteredName != doc.displayName;
     var finalDoc = doc;
-    if (enteredName.isNotEmpty && enteredName != doc.displayName) {
+    if (userRenamed) {
       try {
         finalDoc = await _service.renameScan(doc, enteredName);
         await _loadScans();
@@ -208,15 +210,24 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
 
     if (!mounted || result.action == 'keep') return;
     if (result.action == 'attach') {
-      await _pickAssignmentAndAct(finalDoc, asDraft: false);
+      await _pickAssignmentAndAct(
+        finalDoc,
+        asDraft: false,
+        userCustomizedName: userRenamed,
+      );
     } else if (result.action == 'draft') {
-      await _pickAssignmentAndAct(finalDoc, asDraft: true);
+      await _pickAssignmentAndAct(
+        finalDoc,
+        asDraft: true,
+        userCustomizedName: userRenamed,
+      );
     }
   }
 
   Future<void> _pickAssignmentAndAct(
     ScannedDocument doc, {
     required bool asDraft,
+    bool userCustomizedName = false,
   }) async {
     final app = context.read<AppState>();
     final s = app.s;
@@ -383,12 +394,38 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
 
     if (chosen == null || !mounted) return;
 
+    final studentId =
+        app.credentials?.studentId ?? app.insData?.studentInfo['id'];
+    final formattedStem = DocumentScannerService.buildAssignmentScanStem(
+      courseName: chosen.courseName,
+      assignmentName: chosen.name,
+      studentId: studentId,
+    );
+
+    var targetDoc = doc;
+    var fileName = doc.name;
+    if (!userCustomizedName && formattedStem.isNotEmpty) {
+      if (DocumentScannerService.isDefaultScanName(doc.name)) {
+        try {
+          targetDoc = await _service.renameScan(doc, formattedStem);
+          await _loadScans();
+          fileName = targetDoc.name;
+        } catch (_) {
+          fileName = '$formattedStem.pdf';
+        }
+      } else {
+        fileName = '$formattedStem.pdf';
+      }
+    }
+
+    if (!mounted) return;
+
     if (asDraft) {
       try {
         await app.stageLocalDraft(
           assignment: chosen,
-          sourcePath: doc.path,
-          fileName: doc.name,
+          sourcePath: targetDoc.path,
+          fileName: fileName,
         );
         if (mounted) {
           AppHaptics.heavy();
@@ -404,10 +441,11 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
       MaterialPageRoute(
         builder: (_) => AssignmentDetailScreen(
           assignment: chosen,
+          scannerService: widget.scannerService,
           initialPickedFile: PlatformFile(
-            name: doc.name,
-            path: doc.path,
-            size: doc.sizeBytes,
+            name: fileName,
+            path: targetDoc.path,
+            size: targetDoc.sizeBytes,
           ),
         ),
       ),
@@ -683,7 +721,12 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                           children: [
                             const Icon(Icons.open_in_new_rounded, size: 18),
                             const SizedBox(width: 10),
-                            Text(s.docScannerOpenBtn),
+                            Flexible(
+                              child: Text(
+                                s.docScannerOpenBtn,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -693,7 +736,12 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                           children: [
                             const Icon(Icons.attach_file_rounded, size: 18),
                             const SizedBox(width: 10),
-                            Text(s.docScannerAttachToAssignment),
+                            Flexible(
+                              child: Text(
+                                s.docScannerAttachToAssignment,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -703,7 +751,12 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                           children: [
                             const Icon(Icons.drafts_outlined, size: 18),
                             const SizedBox(width: 10),
-                            Text(s.docScannerSaveAsDraft),
+                            Flexible(
+                              child: Text(
+                                s.docScannerSaveAsDraft,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -713,7 +766,12 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                           children: [
                             const Icon(Icons.edit_outlined, size: 18),
                             const SizedBox(width: 10),
-                            Text(s.docScannerRenameTitle),
+                            Flexible(
+                              child: Text(
+                                s.docScannerRenameTitle,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -727,9 +785,12 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
                               color: cs.error,
                             ),
                             const SizedBox(width: 10),
-                            Text(
-                              s.docScannerDeleteBtn,
-                              style: TextStyle(color: cs.error),
+                            Flexible(
+                              child: Text(
+                                s.docScannerDeleteBtn,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: cs.error),
+                              ),
                             ),
                           ],
                         ),

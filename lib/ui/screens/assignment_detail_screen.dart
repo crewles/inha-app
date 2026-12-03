@@ -9,17 +9,20 @@ import '../../services/document_scanner_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/ai_review_sheet.dart';
 import '../widgets/app_haptics.dart';
+import '../widgets/assignment_file_picker_sheet.dart';
 import '../widgets/expressive_widgets.dart';
 import 'course_detail_screen.dart';
 
 class AssignmentDetailScreen extends StatefulWidget {
   final Assignment assignment;
   final PlatformFile? initialPickedFile;
+  final DocumentScannerService? scannerService;
 
   const AssignmentDetailScreen({
     super.key,
     required this.assignment,
     this.initialPickedFile,
+    this.scannerService,
   });
 
   @override
@@ -65,12 +68,22 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
 
   Future<void> _scanDocument(Assignment a) async {
     if (_scanning || _submitting) return;
-    final s = context.read<AppState>().s;
+    final app = context.read<AppState>();
+    final s = app.s;
+    final studentId =
+        app.credentials?.studentId ?? app.insData?.studentInfo['id'];
+    final stem = DocumentScannerService.buildAssignmentScanStem(
+      courseName: a.courseName,
+      assignmentName: a.name,
+      studentId: studentId,
+    );
     AppHaptics.medium();
     setState(() => _scanning = true);
     try {
-      final doc = await DocumentScannerService.instance.scanDocument(
-        suggestedName: a.name,
+      final scanner = widget.scannerService ?? DocumentScannerService.instance;
+      final doc = await scanner.scanDocument(
+        suggestedName: stem.isNotEmpty ? stem : a.name,
+        appendTimestamp: stem.isEmpty,
       );
       if (!mounted || doc == null) return;
       AppHaptics.heavy();
@@ -91,6 +104,21 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
     }
   }
 
+  Future<void> _pickFromScansOrDrafts(Assignment a) async {
+    if (_submitting || _scanning) return;
+    AppHaptics.selection();
+    final picked = await showScansAndDraftsPickerSheet(
+      context,
+      assignment: a,
+      scannerService: widget.scannerService,
+    );
+    if (picked != null && picked.path != null && mounted) {
+      AppHaptics.heavy();
+      setState(() => _pickedFile = picked);
+      showQuickToast(context, context.read<AppState>().s.attachFileAttachedToast);
+    }
+  }
+
   Future<void> _submit(Assignment a) async {
     final assignId = a.assignId;
     if (assignId == null) return;
@@ -104,7 +132,14 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
 
     if (!submitSavedDraft &&
         (_pickedFile == null || _pickedFile!.path == null)) {
-      await _pickFile();
+      final picked = await pickFileForAssignment(
+        context,
+        assignment: a,
+        scannerService: widget.scannerService,
+      );
+      if (picked != null && picked.path != null && mounted) {
+        setState(() => _pickedFile = picked);
+      }
       if (_pickedFile == null || _pickedFile!.path == null || !mounted) return;
     }
 
@@ -707,6 +742,31 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                             _scanning
                                 ? s.docScannerScanning
                                 : s.docScannerScanBtn,
+                            style: tt.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('ad_pick_from_scans_drafts_btn'),
+                          onPressed: (_submitting || _scanning)
+                              ? null
+                              : () => _pickFromScansOrDrafts(a),
+                          style: OutlinedButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            side: BorderSide(color: cs.outlineVariant),
+                          ),
+                          icon: const Icon(
+                            Icons.folder_copy_outlined,
+                            size: 18,
+                          ),
+                          label: Text(
+                            s.attachFromScansOrDraftsBtn,
                             style: tt.labelLarge?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
