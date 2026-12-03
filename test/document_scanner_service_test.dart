@@ -100,4 +100,144 @@ void main() {
       throwsA(isA<DocumentScannerException>()),
     );
   });
+
+  test('shortCourseName derives concise abbreviations and preserves codes', () {
+    expect(
+      DocumentScannerService.shortCourseName('Data Structures & Algorithms'),
+      'DSA',
+    );
+    expect(
+      DocumentScannerService.shortCourseName('Operating Systems'),
+      'OS',
+    );
+    expect(
+      DocumentScannerService.shortCourseName('Academic English 3'),
+      'AE3',
+    );
+    expect(
+      DocumentScannerService.shortCourseName('Object-Oriented Programming 2'),
+      'OOP2',
+    );
+    expect(
+      DocumentScannerService.shortCourseName('Introduction to IT'),
+      'IIT',
+    );
+    expect(
+      DocumentScannerService.shortCourseName('CSE301 Computer Algorithms'),
+      'CSE301',
+    );
+    expect(
+      DocumentScannerService.shortCourseName('GEN 2021 Academic English'),
+      'GEN2021',
+    );
+    expect(
+      DocumentScannerService.shortCourseName('Calculus 2'),
+      'Calculus2',
+    );
+    expect(
+      DocumentScannerService.shortCourseName('Database'),
+      'Database',
+    );
+    expect(
+      DocumentScannerService.shortCourseName('Calculus II'),
+      'CalculusII',
+    );
+    expect(
+      DocumentScannerService.shortCourseName(
+        '[2026-1] Academic English 3 (004)',
+      ),
+      'AE3',
+    );
+    expect(
+      DocumentScannerService.shortCourseName('Математический анализ 2'),
+      'МА2',
+    );
+  });
+
+  test('buildAssignmentScanStem and FileName format and sanitize segments', () {
+    expect(
+      DocumentScannerService.buildAssignmentScanFileName(
+        courseName: 'Data Structures & Algorithms',
+        assignmentName: 'Assignment 4: Red-Black Trees',
+        studentId: 'u2210001',
+      ),
+      'DSA_Assignment_4_Red-Black_Trees_U2210001.pdf',
+    );
+
+    final longName = DocumentScannerService.buildAssignmentScanFileName(
+      courseName: 'Data Structures & Algorithms',
+      assignmentName:
+          'Very Long Assignment Title With Many Words That Exceeds Forty Eight Characters',
+      studentId: 'u2210001',
+    );
+    expect(longName, endsWith('_U2210001.pdf'));
+    expect(longName.length, lessThanOrEqualTo(84));
+
+    expect(
+      DocumentScannerService.buildAssignmentScanFileName(
+        courseName: '',
+        assignmentName: 'Lab 1 / Intro?',
+        studentId: null,
+      ),
+      'Lab_1_Intro.pdf',
+    );
+    expect(
+      DocumentScannerService.buildAssignmentScanFileName(
+        courseName: 'Operating Systems',
+        assignmentName: 'HW 2',
+        studentId: '',
+      ),
+      'OS_HW_2.pdf',
+    );
+  });
+
+  test('isDefaultScanName detects timestamped default scan filenames', () {
+    expect(
+      DocumentScannerService.isDefaultScanName('Scan_2026-12-03_17-00.pdf'),
+      isTrue,
+    );
+    expect(
+      DocumentScannerService.isDefaultScanName('Scan_2026-12-03_17-00_2.pdf'),
+      isTrue,
+    );
+    expect(
+      DocumentScannerService.isDefaultScanName('DSA_Lab_1_U2210001.pdf'),
+      isFalse,
+    );
+  });
+
+  test('scanDocument with appendTimestamp=false uses exact stem and _2 on duplicate',
+      () async {
+    final cacheDir = await Directory(p.join(tempRoot.path, 'cache')).create();
+    final fakePdf = File(p.join(cacheDir.path, 'mlkit_out.pdf'));
+    await fakePdf.writeAsBytes([0x25, 0x50, 0x44, 0x46]);
+
+    final service = DocumentScannerService(
+      baseDirectoryProvider: () async => tempRoot,
+      isAndroidPlatform: () => true,
+      scanRunner: (_) async => DocumentScanningResult(
+        pdf: DocumentScanningResultPdf(pageCount: 1, uri: fakePdf.path),
+        images: const [],
+      ),
+    );
+
+    final stem = DocumentScannerService.buildAssignmentScanStem(
+      courseName: 'Data Structures & Algorithms',
+      assignmentName: 'Assignment 4: Red-Black Trees',
+      studentId: 'U2210001',
+    );
+    final first = await service.scanDocument(
+      suggestedName: stem,
+      appendTimestamp: false,
+    );
+    expect(first, isNotNull);
+    expect(first!.name, 'DSA_Assignment_4_Red-Black_Trees_U2210001.pdf');
+
+    final second = await service.scanDocument(
+      suggestedName: stem,
+      appendTimestamp: false,
+    );
+    expect(second, isNotNull);
+    expect(second!.name, 'DSA_Assignment_4_Red-Black_Trees_U2210001_2.pdf');
+  });
 }

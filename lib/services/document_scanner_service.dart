@@ -96,6 +96,7 @@ class DocumentScannerService {
     ScannerMode mode = ScannerMode.full,
     bool allowGalleryImport = true,
     String? suggestedName,
+    bool appendTimestamp = true,
   }) async {
     if (!_isAndroidPlatform()) {
       throw const DocumentScannerException(
@@ -139,7 +140,10 @@ class DocumentScannerService {
     }
 
     final scansDir = await getScansDirectory();
-    final baseName = _buildBaseName(suggestedName);
+    final baseName = _buildBaseName(
+      suggestedName,
+      appendTimestamp: appendTimestamp,
+    );
     final targetPdf = await _resolveUniqueFile(scansDir, baseName, '.pdf');
     await sourcePdf.copy(targetPdf.path);
 
@@ -281,14 +285,165 @@ class DocumentScannerService {
     return cleaned;
   }
 
-  static String _buildBaseName(String? suggestedName) {
+  static const Set<String> _courseStopWords = {
+    'and',
+    'of',
+    'the',
+    'in',
+    'to',
+    'for',
+    'with',
+    'a',
+    'an',
+    'on',
+    'at',
+    'by',
+    'и',
+    'в',
+    'на',
+    'по',
+    'для',
+    'с',
+    'о',
+  };
+
+  /// Derives a concise course abbreviation or short name for scan filenames.
+  static String shortCourseName(String courseName) {
+    final cleaned = courseName
+        .replaceAll(RegExp(r'\[[^\]]*\]|\(\s*[\d-]+\s*\)'), ' ')
+        .trim();
+    if (cleaned.isEmpty) return '';
+
+    final codeMatch =
+        RegExp(r'\b([A-Za-z]{2,4}\s?\d{3,4}[A-Za-z]?)\b').firstMatch(cleaned);
+    if (codeMatch != null) {
+      return codeMatch
+          .group(1)!
+          .replaceAll(RegExp(r'\s+'), '')
+          .toUpperCase();
+    }
+
+    final rawTokens = cleaned
+        .replaceAll(RegExp(r'[^\p{L}\p{N}\s]+', unicode: true), ' ')
+        .split(RegExp(r'\s+'))
+        .where(
+          (t) => t.isNotEmpty && !_courseStopWords.contains(t.toLowerCase()),
+        )
+        .toList();
+    if (rawTokens.isEmpty) return '';
+
+    final words = <String>[];
+    var level = '';
+    for (final token in rawTokens) {
+      if (RegExp(r'^[1-9]\d?$').hasMatch(token)) {
+        level = token;
+      } else if (RegExp(r'^\d+$').hasMatch(token)) {
+        continue;
+      } else if (words.isNotEmpty &&
+          RegExp(r'^(I|II|III|IV|V)$', caseSensitive: false).hasMatch(token)) {
+        level = token.toUpperCase();
+      } else {
+        words.add(token);
+      }
+    }
+
+    if (words.isEmpty) return '';
+    if (words.length == 1) {
+      final w = words.first;
+      final truncated = w.length > 16 ? w.substring(0, 16) : w;
+      return '$truncated$level';
+    }
+
+    final buf = StringBuffer();
+    final upperTokenRx = RegExp(r'^\p{Lu}{2,4}$', unicode: true);
+    for (final w in words) {
+      if (buf.length >= 5) break;
+      if (upperTokenRx.hasMatch(w) && buf.length + w.length <= 5) {
+        buf.write(w);
+      } else {
+        buf.write(w[0].toUpperCase());
+      }
+    }
+    return '${buf.toString()}$level';
+  }
+
+  static String _sanitizeSegment(String raw, {required int maxLength}) {
+    var trimmed = raw.trim();
+    if (trimmed.toLowerCase().endsWith('.pdf')) {
+      trimmed = trimmed.substring(0, trimmed.length - 4);
+    }
+    var cleaned = trimmed
+        .replaceAll(RegExp(r'[\\/:*?"<>|\r\n,;]+'), ' ')
+        .replaceAll(RegExp(r'[\s_]+'), '_')
+        .replaceAll(RegExp(r'^[_.\-]+|[_.\-]+$'), '');
+    if (cleaned.length > maxLength) {
+      cleaned = cleaned
+          .substring(0, maxLength)
+          .replaceAll(RegExp(r'[_.\-]+$'), '');
+    }
+    return cleaned;
+  }
+
+  /// Builds a filename stem formatted as `SHORTCOURSENAME_ASSIGNMENTNAME_USERID`.
+  static String buildAssignmentScanStem({
+    required String courseName,
+    required String assignmentName,
+    String? studentId,
+  }) {
+    final coursePart = _sanitizeSegment(
+      shortCourseName(courseName),
+      maxLength: 16,
+    );
+    final assignPart = _sanitizeSegment(assignmentName, maxLength: 48);
+    final userPart = studentId != null
+        ? _sanitizeSegment(studentId.trim().toUpperCase(), maxLength: 14)
+        : '';
+
+    final parts = <String>[
+      if (coursePart.isNotEmpty) coursePart,
+      if (assignPart.isNotEmpty) assignPart,
+      if (userPart.isNotEmpty) userPart,
+    ];
+    if (parts.isEmpty) return '';
+    return sanitizeStem(parts.join('_'));
+  }
+
+  /// Builds a `.pdf` filename formatted as `SHORTCOURSENAME_ASSIGNMENTNAME_USERID.pdf`.
+  static String buildAssignmentScanFileName({
+    required String courseName,
+    required String assignmentName,
+    String? studentId,
+    String fallback = 'Scan.pdf',
+  }) {
+    final stem = buildAssignmentScanStem(
+      courseName: courseName,
+      assignmentName: assignmentName,
+      studentId: studentId,
+    );
+    return stem.isEmpty ? fallback : '$stem.pdf';
+  }
+
+  /// Returns whether [name] matches the default timestamped `Scan_YYYY-MM-DD_HH-MM` pattern.
+  static bool isDefaultScanName(String name) {
+    var stem = name.trim();
+    if (stem.toLowerCase().endsWith('.pdf')) {
+      stem = stem.substring(0, stem.length - 4);
+    }
+    return RegExp(r'^Scan_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(_\d+)?$')
+        .hasMatch(stem);
+  }
+
+  static String _buildBaseName(
+    String? suggestedName, {
+    bool appendTimestamp = true,
+  }) {
     final now = DateTime.now();
     final stamp =
         '${now.year}-${_two(now.month)}-${_two(now.day)}_${_two(now.hour)}-${_two(now.minute)}';
     if (suggestedName != null && suggestedName.trim().isNotEmpty) {
       final stem = sanitizeStem(suggestedName);
       if (stem.isNotEmpty) {
-        return '${stem}_$stamp';
+        return appendTimestamp ? '${stem}_$stamp' : stem;
       }
     }
     return 'Scan_$stamp';
