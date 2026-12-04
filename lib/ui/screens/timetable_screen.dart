@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../widgets/app_haptics.dart';
 import '../widgets/expressive_sheets.dart';
 import '../widgets/expressive_widgets.dart';
+import '../widgets/timetable_editor_sheets.dart';
 import 'course_detail_screen.dart';
 
 class TimetableScreen extends StatefulWidget {
@@ -19,6 +20,7 @@ class TimetableScreen extends StatefulWidget {
 
 class _TimetableScreenState extends State<TimetableScreen> {
   late int _selectedDayIdx;
+  bool _isEditMode = false;
 
   @override
   void initState() {
@@ -137,12 +139,15 @@ class _TimetableScreenState extends State<TimetableScreen> {
     );
 
     if (chosen != null) {
-      await app.updateSettings(
-        app.settings.copyWith(
-          timetableGroup: chosen,
-          timetableGroupAutoDetected: false,
-        ),
-      );
+      if (chosen != app.settings.timetableGroup &&
+          app.hasTimetableCustomizations) {
+        if (!context.mounted) return;
+        final reset = await showGroupSwitchEditsDialog(context, app, chosen);
+        if (reset == null) return;
+        await app.changeTimetableGroup(chosen, resetCustomizations: reset);
+      } else {
+        await app.changeTimetableGroup(chosen, resetCustomizations: false);
+      }
     }
   }
 
@@ -186,19 +191,19 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     final group = app.settings.timetableGroup;
-    final groupEntries = group.isEmpty
-        ? <ScheduleEntry>[]
-        : TimetableService.filterByClass(app.timetableEntries, group);
+    final effectiveEntries = app.effectiveTimetableEntries;
+    final hasScheduleView = group.isNotEmpty || app.hasTimetableCustomizations;
     final dayCode = TimetableService.dayNames[_selectedDayIdx];
-    final dayEntries = TimetableService.filterByDay(groupEntries, dayCode);
-    final next = TimetableService.findNextLesson(groupEntries);
+    final dayEntries = TimetableService.filterByDay(effectiveEntries, dayCode);
+    final next = TimetableService.findNextLesson(effectiveEntries);
+    final hiddenEntries = app.hiddenBaseTimetableEntries;
 
     return Scaffold(
       appBar: ExpressiveAppBar(
         title: s.navTimetable,
         overline: s.portalHeader,
       ),
-      body: group.isEmpty
+      body: !hasScheduleView
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(32),
@@ -226,11 +231,29 @@ class _TimetableScreenState extends State<TimetableScreen> {
                         backgroundColor: cs.primary,
                         foregroundColor: cs.onPrimary,
                         shape: const StadiumBorder(),
+                        minimumSize: const Size(48, 48),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 24, vertical: 14),
                       ),
                       icon: const Icon(Icons.groups_rounded),
                       label: Text(s.selectGroup),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const ValueKey('empty_build_custom_timetable_btn'),
+                      onPressed: () => showAddTimetableChoiceSheet(
+                        context,
+                        app,
+                        initialDayCode: dayCode,
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 12),
+                      ),
+                      icon: const Icon(Icons.edit_calendar_rounded),
+                      label: Text(s.buildCustomTimetableBtn),
                     ),
                   ],
                 ),
@@ -248,7 +271,8 @@ class _TimetableScreenState extends State<TimetableScreen> {
                       Flexible(
                         child: Semantics(
                           button: true,
-                          label: '${s.groupsLabel}: $group',
+                          label:
+                              '${s.groupsLabel}: ${group.isNotEmpty ? group : s.noGroupPill}',
                           excludeSemantics: true,
                           child: Material(
                             color: cs.surfaceContainerHigh,
@@ -272,7 +296,9 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                       const SizedBox(width: 8),
                                       Flexible(
                                         child: Text(
-                                          group,
+                                          group.isNotEmpty
+                                              ? group
+                                              : s.noGroupPill,
                                           maxLines: textScale > 1.3 ? 2 : 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: tt.labelMedium?.copyWith(
@@ -293,13 +319,37 @@ class _TimetableScreenState extends State<TimetableScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      CircleActionButton(
-                        icon: Icons.sync_rounded,
-                        tooltip: s.refresh,
-                        loadingLabel: s.loadingLabel,
-                        loading: app.isTimetableLoading,
-                        backgroundColor: cs.surfaceContainerHigh,
-                        onPressed: () => app.syncTimetable(),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleActionButton(
+                            key: const ValueKey('timetable_edit_mode_btn'),
+                            icon: _isEditMode
+                                ? Icons.check_rounded
+                                : Icons.edit_rounded,
+                            tooltip:
+                                _isEditMode ? s.doneEditing : s.editTimetable,
+                            backgroundColor: _isEditMode
+                                ? cs.primary
+                                : cs.surfaceContainerHigh,
+                            iconColor: _isEditMode
+                                ? cs.onPrimary
+                                : cs.onSurfaceVariant,
+                            onPressed: () {
+                              AppHaptics.selection();
+                              setState(() => _isEditMode = !_isEditMode);
+                            },
+                          ),
+                          const SizedBox(width: 4),
+                          CircleActionButton(
+                            icon: Icons.sync_rounded,
+                            tooltip: s.refresh,
+                            loadingLabel: s.loadingLabel,
+                            loading: app.isTimetableLoading,
+                            backgroundColor: cs.surfaceContainerHigh,
+                            onPressed: () => app.syncTimetable(),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -422,6 +472,22 @@ class _TimetableScreenState extends State<TimetableScreen> {
                       ),
                     ),
                   ],
+                  if (app.showTimetableUpdateNotice) ...[
+                    const SizedBox(height: 12),
+                    _buildTimetableUpdatedBanner(context, app, cs, tt, s),
+                  ],
+                  if (_isEditMode) ...[
+                    const SizedBox(height: 12),
+                    _buildEditToolbar(
+                      context,
+                      app,
+                      dayCode: dayCode,
+                      hiddenCount: hiddenEntries.length,
+                      cs: cs,
+                      tt: tt,
+                      s: s,
+                    ),
+                  ],
                   if (next != null) ...[
                     const SizedBox(height: 14),
                     _buildNextLessonCard(context, app, next, tt, s),
@@ -497,13 +563,207 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     )
                   else
                     for (int i = 0; i < dayEntries.length; i++) ...[
-                      _buildLessonRow(context, app, dayEntries[i], cs, tt, s),
+                      _buildLessonRow(
+                        context,
+                        app,
+                        dayEntries[i],
+                        dayEntries,
+                        dayCode,
+                        cs,
+                        tt,
+                        s,
+                      ),
                       if (i != dayEntries.length - 1)
                         const SizedBox(height: 12),
                     ],
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildTimetableUpdatedBanner(
+    BuildContext context,
+    AppState app,
+    ColorScheme cs,
+    TextTheme tt,
+    dynamic s,
+  ) {
+    return ExpressiveCard(
+      key: const ValueKey('timetable_updated_notice_banner'),
+      borderRadius: 20,
+      color: cs.tertiaryFixed,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: SquircleIcon(
+                  size: 36,
+                  radius: 11,
+                  iconSize: 18,
+                  icon: Icons.update_rounded,
+                  backgroundColor: cs.onTertiaryFixed,
+                  iconColor: cs.tertiaryFixed,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.timetableUpdatedBannerTitle,
+                      style: tt.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: cs.onTertiaryFixed,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      s.timetableUpdatedBannerBody,
+                      style: tt.bodySmall?.copyWith(
+                        color: cs.onTertiaryFixed,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 10,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('timetable_updated_keep_btn'),
+                onPressed: () {
+                  AppHaptics.selection();
+                  app.dismissTimetableUpdateNotice();
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: cs.onTertiaryFixed,
+                  foregroundColor: cs.tertiaryFixed,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size(48, 48),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+                icon: const ExcludeSemantics(
+                  child: Icon(Icons.check_rounded, size: 16),
+                ),
+                label: Text(s.keepEditsBannerBtn),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('timetable_updated_reset_btn'),
+                onPressed: () {
+                  AppHaptics.selection();
+                  showResetTimetableDialog(context, app);
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: cs.onTertiaryFixed,
+                  side: BorderSide(
+                    color: cs.onTertiaryFixed.withValues(alpha: 0.55),
+                  ),
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size(48, 48),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+                icon: const ExcludeSemantics(
+                  child: Icon(Icons.restart_alt_rounded, size: 16),
+                ),
+                label: Text(s.resetEditsBannerBtn),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEditToolbar(
+    BuildContext context,
+    AppState app, {
+    required String dayCode,
+    required int hiddenCount,
+    required ColorScheme cs,
+    required TextTheme tt,
+    required dynamic s,
+  }) {
+    return ExpressiveCard(
+      key: const ValueKey('timetable_edit_toolbar'),
+      borderRadius: 20,
+      color: cs.surfaceContainerHigh,
+      padding: const EdgeInsets.all(12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          FilledButton.icon(
+            key: const ValueKey('timetable_add_class_btn'),
+            onPressed: () {
+              AppHaptics.light();
+              showAddTimetableChoiceSheet(
+                context,
+                app,
+                initialDayCode: dayCode,
+              );
+            },
+            style: FilledButton.styleFrom(
+              shape: const StadiumBorder(),
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            ),
+            icon: const ExcludeSemantics(
+              child: Icon(Icons.add_rounded, size: 18),
+            ),
+            label: Text(s.addClassBtn),
+          ),
+          if (hiddenCount > 0)
+            FilledButton.tonalIcon(
+              key: const ValueKey('timetable_hidden_classes_btn'),
+              onPressed: () {
+                AppHaptics.light();
+                showHiddenClassesSheet(context, app);
+              },
+              style: FilledButton.styleFrom(
+                shape: const StadiumBorder(),
+                minimumSize: const Size(48, 48),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
+              icon: const ExcludeSemantics(
+                child: Icon(Icons.visibility_off_outlined, size: 18),
+              ),
+              label: Text(s.hiddenClassesBtn(hiddenCount)),
+            ),
+          if (app.hasTimetableCustomizations)
+            OutlinedButton.icon(
+              key: const ValueKey('timetable_reset_btn'),
+              onPressed: () {
+                AppHaptics.selection();
+                showResetTimetableDialog(context, app);
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: cs.error,
+                side: BorderSide(color: cs.error.withValues(alpha: 0.55)),
+                shape: const StadiumBorder(),
+                minimumSize: const Size(48, 48),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
+              icon: const ExcludeSemantics(
+                child: Icon(Icons.restart_alt_rounded, size: 18),
+              ),
+              label: Text(s.resetTimetableBtn),
+            ),
+        ],
+      ),
     );
   }
 
@@ -670,6 +930,8 @@ class _TimetableScreenState extends State<TimetableScreen> {
     BuildContext context,
     AppState app,
     ScheduleEntry e,
+    List<ScheduleEntry> dayEntries,
+    String dayCode,
     ColorScheme cs,
     TextTheme tt,
     dynamic s,
@@ -681,6 +943,42 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final roomsText =
         e.classrooms.map(TimetableService.cleanClassroomName).join(', ');
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final isRemovable = e.source == ScheduleEntrySource.custom ||
+        e.source == ScheduleEntrySource.imported ||
+        (e.customizationId?.startsWith('import::') ?? false);
+    final hasOverlap = _isEditMode &&
+        TimetableService.findOverlappingEntries(
+          existing: dayEntries,
+          days: [dayCode],
+          periodStart: e.periodStart,
+          periodEnd: e.periodEnd,
+          excludeCardId: e.cardId,
+          excludeCustomizationId: e.customizationId,
+        ).isNotEmpty;
+
+    String? sourceBadge;
+    Color badgeBg = cs.surfaceContainerHigh;
+    Color badgeFg = cs.onSurfaceVariant;
+    if (_isEditMode) {
+      switch (e.source) {
+        case ScheduleEntrySource.custom:
+          sourceBadge = s.badgeCustomClass;
+          badgeBg = cs.primaryFixed;
+          badgeFg = cs.onPrimaryFixed;
+        case ScheduleEntrySource.edited:
+          sourceBadge = s.badgeEditedClass;
+          badgeBg = cs.tertiaryFixed;
+          badgeFg = cs.onTertiaryFixed;
+        case ScheduleEntrySource.imported:
+          sourceBadge = (e.sourceGroup != null && e.sourceGroup!.isNotEmpty)
+              ? e.sourceGroup!
+              : s.badgeImportedClass;
+          badgeBg = cs.secondaryFixed;
+          badgeFg = cs.onSecondaryFixed;
+        case ScheduleEntrySource.official:
+          sourceBadge = null;
+      }
+    }
 
     return FocusTraversalGroup(
       child: IntrinsicHeight(
@@ -730,11 +1028,46 @@ class _TimetableScreenState extends State<TimetableScreen> {
               child: ExpressiveCard(
                 borderRadius: 20,
                 padding: const EdgeInsets.all(16),
-                onTap: () => _openEntryTarget(context, app, e),
+                onTap: () {
+                  if (_isEditMode) {
+                    AppHaptics.light();
+                    showTimetableEntryEditorSheet(context, app, entry: e);
+                  } else {
+                    _openEntryTarget(context, app, e);
+                  }
+                },
+                onLongPress: () {
+                  AppHaptics.medium();
+                  showTimetableEntryActionsSheet(context, app, e);
+                },
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    if (_isEditMode && (sourceBadge != null || hasOverlap)) ...[
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          if (sourceBadge != null)
+                            ExpressivePill(
+                              label: sourceBadge,
+                              backgroundColor: badgeBg,
+                              foregroundColor: badgeFg,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          if (hasOverlap)
+                            ExpressivePill(
+                              icon: Icons.warning_amber_rounded,
+                              label: s.timeOverlapWarning,
+                              backgroundColor: cs.errorContainer,
+                              foregroundColor: cs.onErrorContainer,
+                              fontWeight: FontWeight.w700,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -789,6 +1122,121 @@ class _TimetableScreenState extends State<TimetableScreen> {
                               style: tt.labelSmall?.copyWith(
                                 color: cs.onSurfaceVariant,
                               ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (e.note.trim().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ExcludeSemantics(
+                            child: Icon(
+                              Icons.sticky_note_2_outlined,
+                              size: 15,
+                              color: cs.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              e.note.trim(),
+                              maxLines: textScale > 1.3 ? 3 : 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: tt.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (_isEditMode) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            key: ValueKey('edit_row_btn_${e.cardId}'),
+                            onPressed: () {
+                              AppHaptics.light();
+                              showTimetableEntryEditorSheet(
+                                context,
+                                app,
+                                entry: e,
+                              );
+                            },
+                            style: OutlinedButton.styleFrom(
+                              shape: const StadiumBorder(),
+                              minimumSize: const Size(48, 48),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                            ),
+                            icon: const ExcludeSemantics(
+                              child: Icon(Icons.edit_outlined, size: 16),
+                            ),
+                            label: Text(s.editClassAction),
+                          ),
+                          if (e.source == ScheduleEntrySource.edited)
+                            OutlinedButton.icon(
+                              key: ValueKey('revert_row_btn_${e.cardId}'),
+                              onPressed: () async {
+                                AppHaptics.selection();
+                                await app.revertTimetableEntry(e);
+                                if (context.mounted) {
+                                  showQuickToast(
+                                      context, s.classRevertedToast);
+                                }
+                              },
+                              style: OutlinedButton.styleFrom(
+                                shape: const StadiumBorder(),
+                                minimumSize: const Size(48, 48),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
+                              ),
+                              icon: const ExcludeSemantics(
+                                child: Icon(Icons.restore_rounded, size: 16),
+                              ),
+                              label: Text(s.revertToOfficialBtn),
+                            ),
+                          OutlinedButton.icon(
+                            key: ValueKey('remove_row_btn_${e.cardId}'),
+                            onPressed: () async {
+                              AppHaptics.medium();
+                              await app.hideTimetableEntry(e);
+                              if (context.mounted) {
+                                showQuickToast(
+                                  context,
+                                  isRemovable
+                                      ? s.classDeletedToast
+                                      : s.classHiddenToast,
+                                );
+                              }
+                            },
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: cs.error,
+                              side: BorderSide(
+                                  color: cs.error.withValues(alpha: 0.45)),
+                              shape: const StadiumBorder(),
+                              minimumSize: const Size(48, 48),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
+                            ),
+                            icon: ExcludeSemantics(
+                              child: Icon(
+                                isRemovable
+                                    ? Icons.delete_outline_rounded
+                                    : Icons.visibility_off_outlined,
+                                size: 16,
+                              ),
+                            ),
+                            label: Text(
+                              isRemovable
+                                  ? s.deleteClassAction
+                                  : s.hideClassAction,
                             ),
                           ),
                         ],

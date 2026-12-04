@@ -1390,4 +1390,140 @@ class S {
       ? 'Преподаватель ещё не заполнил силлабус на eClass или нет подключения к сети.'
       : 'The instructor has not published a syllabus on eClass yet, or you are offline.';
   String syllabusWeekBadge(String w) => isRu ? 'Нед. $w' : 'W$w';
+
+  // Timetable Customization
+  String get editTimetable =>
+      isRu ? 'Редактировать расписание' : 'Edit timetable';
+  String get doneEditing => isRu ? 'Готово' : 'Done';
+  String get addClassBtn => isRu ? 'Добавить пару' : 'Add class';
+  String hiddenClassesBtn(int n) =>
+      isRu ? 'Скрытые ($n)' : 'Hidden ($n)';
+  String get resetTimetableBtn => isRu ? 'Сбросить' : 'Reset';
+  String get noGroupPill => isRu ? 'Без группы' : 'No group';
+  String get buildCustomTimetableBtn =>
+      isRu ? 'Собрать своё расписание' : 'Build custom timetable';
+
+  String get addClassSheetTitle =>
+      isRu ? 'Добавить занятие' : 'Add a class';
+  String get addFromEduPageTitle =>
+      isRu ? 'Выбрать из EduPage' : 'Add from EduPage';
+  String get addFromEduPageSub => isRu
+      ? 'Пары других групп или потоков с автообновлением'
+      : 'Pick classes from other groups with live updates';
+  String get addCustomClassTitle =>
+      isRu ? 'Создать вручную' : 'Create custom class';
+  String get addCustomClassSub => isRu
+      ? 'Своё занятие, консультация или перенесённая пара'
+      : 'Personal class, office hours, or rescheduled slot';
+
+  String get badgeCustomClass => isRu ? 'Своя' : 'Custom';
+  String get badgeEditedClass => isRu ? 'Изменено' : 'Edited';
+  String get badgeImportedClass => isRu ? 'Другая группа' : 'Other group';
+  String get timeOverlapWarning => isRu
+      ? 'Пересечение по времени'
+      : 'Time overlap';
+  String timeOverlapDetails(String subjects) => isRu
+      ? 'Пересекается с: $subjects'
+      : 'Overlaps with: $subjects';
+  String get noteLabel => isRu ? 'Заметка' : 'Note';
+  String get noteHint => isRu
+      ? 'Например: принести ноутбук или сдать лабу'
+      : 'e.g. Bring laptop or lab report';
+
+  String get editClassTitle => isRu ? 'Редактировать пару' : 'Edit class';
+  String get newClassTitle => isRu ? 'Новое занятие' : 'New class';
+  String get subjectLabel => isRu ? 'Предмет' : 'Subject';
+  String get subjectHint => isRu
+      ? 'Например: Algorithms & Data Structures'
+      : 'e.g. Algorithms & Data Structures';
+  String get daysLabel => isRu ? 'Дни недели' : 'Days';
+  String get selectAtLeastOneDay => isRu
+      ? 'Выберите хотя бы один день (Пн–Пт)'
+      : 'Select at least one day (Mon–Fri)';
+  String get timePresetsLabel =>
+      isRu ? 'Слоты IUT' : 'IUT slots';
+  String get startTimeLabel => isRu ? 'Начало' : 'Start';
+  String get endTimeLabel => isRu ? 'Конец' : 'End';
+  String get endTimeAfterStartError => isRu
+      ? 'Время окончания должно быть позже начала'
+      : 'End time must be after start time';
+  String get classroomHint => isRu
+      ? 'Через запятую, например: B302, A101'
+      : 'Comma-separated, e.g. B302, A101';
+  String get teacherHint => isRu
+      ? 'Через запятую, например: Prof. Kim'
+      : 'Comma-separated, e.g. Prof. Kim';
+  String get revertToOfficialBtn =>
+      isRu ? 'Вернуть оригинал' : 'Revert to official';
+  String get classSavedToast => isRu ? 'Занятие сохранено' : 'Class saved';
+  String get classAddedToast => isRu ? 'Занятие добавлено' : 'Class added';
+  String get classHiddenToast => isRu ? 'Пара скрыта' : 'Class hidden';
+  String get classDeletedToast => isRu ? 'Занятие удалено' : 'Class removed';
+  String get classRevertedToast =>
+      isRu ? 'Восстановлен оригинал EduPage' : 'Reverted to EduPage original';
+  String get classRestoredToast => isRu ? 'Пара возвращена' : 'Class restored';
+
+  String get pickFromEduPageTitle =>
+      isRu ? 'Выбор пар из EduPage' : 'Pick classes from EduPage';
+  String get searchClassesHint => isRu
+      ? 'Поиск предмета, преподавателя, аудитории...'
+      : 'Search subject, teacher, room...';
+  String get allGroupsFilter => isRu ? 'Все группы' : 'All groups';
+  String get allDaysFilter => isRu ? 'Все дни' : 'All days';
+  String get alreadyInScheduleBadge =>
+      isRu ? 'Уже в расписании' : 'In schedule';
+  String addSelectedClassesBtn(int n) =>
+      isRu ? 'Добавить ($n)' : 'Add selected ($n)';
+  String classesAddedToast(int n) {
+    if (!isRu) return n == 1 ? 'Added 1 class' : 'Added $n classes';
+    final mod100 = n % 100;
+    final mod10 = n % 10;
+    if (mod10 == 1 && mod100 != 11) return 'Добавлена $n пара';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return 'Добавлены $n пары';
+    }
+    return 'Добавлено $n пар';
+  }
+  String get noMatchingClasses =>
+      isRu ? 'Подходящие пары не найдены' : 'No matching classes found';
+
+  String get hiddenClassesTitle =>
+      isRu ? 'Скрытые пары' : 'Hidden classes';
+  String get restoreAllBtn => isRu ? 'Вернуть все' : 'Restore all';
+  String get restoreClassBtn => isRu ? 'Вернуть' : 'Restore';
+  String get noHiddenClasses =>
+      isRu ? 'Скрытых пар нет' : 'No hidden classes';
+
+  String get hideClassAction => isRu ? 'Скрыть пару' : 'Hide class';
+  String get deleteClassAction => isRu ? 'Удалить занятие' : 'Remove class';
+  String get editClassAction => isRu ? 'Редактировать' : 'Edit';
+  String get revertClassAction =>
+      isRu ? 'Вернуть к оригиналу' : 'Revert to official';
+
+  String get groupChangeEditsTitle =>
+      isRu ? 'Сохранить правки расписания?' : 'Keep timetable edits?';
+  String groupChangeEditsBody(String group) => isRu
+      ? 'Вы переключаетесь на группу $group. Оставить добавленные и изменённые пары или сбросить правки?'
+      : 'You are switching to $group. Keep your custom and edited classes, or reset them?';
+  String get keepEditsBtn => isRu ? 'Оставить' : 'Keep edits';
+  String get resetEditsBtn => isRu ? 'Сбросить' : 'Reset edits';
+
+  String get resetTimetableTitle =>
+      isRu ? 'Сбросить расписание?' : 'Reset timetable edits?';
+  String get resetTimetableBody => isRu
+      ? 'Скрытия, изменения полей и добавленные пары будут удалены.'
+      : 'Hidden classes, field overrides, and added entries will be cleared.';
+  String get resetEduPageOnlyBtn =>
+      isRu ? 'Только правки EduPage' : 'EduPage edits only';
+  String get resetAllEditsBtn => isRu ? 'Сбросить всё' : 'Reset all';
+  String get timetableResetToast =>
+      isRu ? 'Правки расписания сброшены' : 'Timetable edits reset';
+
+  String get timetableUpdatedBannerTitle =>
+      isRu ? 'Расписание EduPage обновилось' : 'EduPage timetable updated';
+  String get timetableUpdatedBannerBody => isRu
+      ? 'Проверьте ваши правки и добавленные пары или сбросьте их.'
+      : 'Review your custom edits against the new schedule or reset them.';
+  String get keepEditsBannerBtn => isRu ? 'Проверил, ок' : 'Keep edits';
+  String get resetEditsBannerBtn => isRu ? 'Сбросить' : 'Reset';
 }

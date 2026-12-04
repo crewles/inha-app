@@ -1171,6 +1171,20 @@ Future<void> showClassInfoSheet(
                   subtitle: Text(groups),
                 ),
               ],
+              if (entry.note.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  tileColor: cs.surfaceContainerLow,
+                  leading: const ExcludeSemantics(
+                    child: Icon(Icons.sticky_note_2_outlined),
+                  ),
+                  title: Text(s.noteLabel),
+                  subtitle: Text(entry.note.trim()),
+                ),
+              ],
             ],
           ),
         ),
