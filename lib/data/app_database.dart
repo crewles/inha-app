@@ -23,7 +23,7 @@ class AppDatabase {
     final fullPath = p.join(dbPath, 'inha_app.db');
     return openDatabase(
       fullPath,
-      version: 4,
+      version: 5,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE credentials (
@@ -235,6 +235,27 @@ class AppDatabase {
             )
           ''');
         }
+        if (oldVersion < 5) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS timetable_customizations (
+              id TEXT PRIMARY KEY,
+              type TEXT NOT NULL,
+              target_card_id TEXT,
+              signature TEXT NOT NULL DEFAULT '',
+              subject TEXT NOT NULL DEFAULT '',
+              days_json TEXT NOT NULL DEFAULT '[]',
+              period_start TEXT NOT NULL DEFAULT '',
+              period_end TEXT NOT NULL DEFAULT '',
+              teachers_json TEXT NOT NULL DEFAULT '[]',
+              classrooms_json TEXT NOT NULL DEFAULT '[]',
+              classes_json TEXT NOT NULL DEFAULT '[]',
+              note TEXT NOT NULL DEFAULT '',
+              has_field_edits INTEGER NOT NULL DEFAULT 0,
+              created_at INTEGER NOT NULL DEFAULT 0,
+              updated_at INTEGER NOT NULL DEFAULT 0
+            )
+          ''');
+        }
       },
     );
   }
@@ -283,13 +304,18 @@ class AppDatabase {
       await txn.delete('ins_meta');
       await txn.delete('timetable_entries');
       await txn.delete('timetable_meta');
+      await txn.delete('timetable_customizations');
       await txn.delete('syllabus_weights');
       await txn.delete('syllabus_cache');
       await txn.delete('hidden_assignments');
       await txn.delete('local_drafts');
       await txn.delete('eclass_private_files');
       await txn.delete('ai_reviews');
-      await txn.delete('settings', where: 'key = ?', whereArgs: ['ai_api_key']);
+      await txn.delete(
+        'settings',
+        where: 'key IN (?, ?)',
+        whereArgs: ['ai_api_key', 'timetable_update_notice_tt_num'],
+      );
     });
   }
 
@@ -367,6 +393,19 @@ class AppDatabase {
       aiCustomSupportsPdf:
           (map['ai_custom_supports_pdf'] ?? 'false') == 'true',
     );
+  }
+
+  Future<String?> getSetting(String key) async {
+    final db = await database;
+    final rows = await db.query(
+      'settings',
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['value'] as String?;
   }
 
   Future<void> saveSetting(String key, String value) async {
@@ -710,6 +749,25 @@ class AppDatabase {
         updated_at INTEGER NOT NULL
       )
     ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS timetable_customizations (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL,
+        target_card_id TEXT,
+        signature TEXT NOT NULL DEFAULT '',
+        subject TEXT NOT NULL DEFAULT '',
+        days_json TEXT NOT NULL DEFAULT '[]',
+        period_start TEXT NOT NULL DEFAULT '',
+        period_end TEXT NOT NULL DEFAULT '',
+        teachers_json TEXT NOT NULL DEFAULT '[]',
+        classrooms_json TEXT NOT NULL DEFAULT '[]',
+        classes_json TEXT NOT NULL DEFAULT '[]',
+        note TEXT NOT NULL DEFAULT '',
+        has_field_edits INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
   }
 
   Future<List<LocalDraft>> getLocalDrafts() async {
@@ -820,6 +878,60 @@ class AppDatabase {
         'updated_at': data.fetchedAt,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  // ── Timetable Customizations ────────────────────────────────
+
+  Future<List<TimetableCustomization>> getTimetableCustomizations() async {
+    final db = await database;
+    final rows = await db.query(
+      'timetable_customizations',
+      orderBy: 'created_at ASC, id ASC',
+    );
+    return rows.map(TimetableCustomization.fromMap).toList();
+  }
+
+  Future<void> upsertTimetableCustomization(TimetableCustomization item) async {
+    final db = await database;
+    await db.insert(
+      'timetable_customizations',
+      item.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> upsertTimetableCustomizations(
+    List<TimetableCustomization> items,
+  ) async {
+    if (items.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final item in items) {
+        await txn.insert(
+          'timetable_customizations',
+          item.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
+  }
+
+  Future<void> deleteTimetableCustomization(String id) async {
+    final db = await database;
+    await db.delete(
+      'timetable_customizations',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> clearTimetableCustomizations({bool keepCustom = false}) async {
+    final db = await database;
+    await db.delete(
+      'timetable_customizations',
+      where: keepCustom ? 'type != ?' : null,
+      whereArgs: keepCustom ? [TimetableCustomizationType.custom.dbValue] : null,
     );
   }
 }

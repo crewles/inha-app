@@ -574,6 +574,25 @@ class InsGradeData {
   });
 }
 
+enum ScheduleEntrySource { official, edited, imported, custom }
+
+enum TimetableCustomizationType {
+  hide('hide'),
+  override('override'),
+  importEntry('import'),
+  custom('custom');
+
+  final String dbValue;
+  const TimetableCustomizationType(this.dbValue);
+
+  static TimetableCustomizationType fromDbValue(String? raw) {
+    for (final v in TimetableCustomizationType.values) {
+      if (v.dbValue == raw) return v;
+    }
+    return TimetableCustomizationType.custom;
+  }
+}
+
 class ScheduleEntry {
   final String cardId;
   final String lessonId;
@@ -585,6 +604,10 @@ class ScheduleEntry {
   final List<String> classes;
   final List<String> classrooms;
   final int durationPeriods;
+  final String note;
+  final ScheduleEntrySource source;
+  final String? customizationId;
+  final String? sourceGroup;
 
   const ScheduleEntry({
     required this.cardId,
@@ -597,7 +620,50 @@ class ScheduleEntry {
     required this.classes,
     required this.classrooms,
     this.durationPeriods = 1,
+    this.note = '',
+    this.source = ScheduleEntrySource.official,
+    this.customizationId,
+    this.sourceGroup,
   });
+
+  ScheduleEntry copyWith({
+    String? cardId,
+    String? lessonId,
+    List<String>? days,
+    String? periodStart,
+    String? periodEnd,
+    String? subject,
+    List<String>? teachers,
+    List<String>? classes,
+    List<String>? classrooms,
+    int? durationPeriods,
+    String? note,
+    ScheduleEntrySource? source,
+    String? customizationId,
+    bool clearCustomizationId = false,
+    String? sourceGroup,
+    bool clearSourceGroup = false,
+  }) {
+    return ScheduleEntry(
+      cardId: cardId ?? this.cardId,
+      lessonId: lessonId ?? this.lessonId,
+      days: days ?? this.days,
+      periodStart: periodStart ?? this.periodStart,
+      periodEnd: periodEnd ?? this.periodEnd,
+      subject: subject ?? this.subject,
+      teachers: teachers ?? this.teachers,
+      classes: classes ?? this.classes,
+      classrooms: classrooms ?? this.classrooms,
+      durationPeriods: durationPeriods ?? this.durationPeriods,
+      note: note ?? this.note,
+      source: source ?? this.source,
+      customizationId: clearCustomizationId
+          ? null
+          : (customizationId ?? this.customizationId),
+      sourceGroup:
+          clearSourceGroup ? null : (sourceGroup ?? this.sourceGroup),
+    );
+  }
 
   Map<String, dynamic> toMap() => {
         'card_id': cardId,
@@ -628,6 +694,131 @@ class ScheduleEntry {
             jsonDecode((m['classrooms_json'] as String?) ?? '[]')),
         durationPeriods: (m['duration_periods'] as int?) ?? 1,
       );
+}
+
+class TimetableCustomization {
+  final String id;
+  final TimetableCustomizationType type;
+  final String? targetCardId;
+  final String signature;
+  final String subject;
+  final List<String> days;
+  final String periodStart;
+  final String periodEnd;
+  final List<String> teachers;
+  final List<String> classrooms;
+  final List<String> classes;
+  final String note;
+  final bool hasFieldEdits;
+  final int createdAt;
+  final int updatedAt;
+
+  const TimetableCustomization({
+    required this.id,
+    required this.type,
+    this.targetCardId,
+    this.signature = '',
+    this.subject = '',
+    this.days = const [],
+    this.periodStart = '',
+    this.periodEnd = '',
+    this.teachers = const [],
+    this.classrooms = const [],
+    this.classes = const [],
+    this.note = '',
+    this.hasFieldEdits = false,
+    this.createdAt = 0,
+    this.updatedAt = 0,
+  });
+
+  TimetableCustomization copyWith({
+    String? id,
+    TimetableCustomizationType? type,
+    String? targetCardId,
+    bool clearTargetCardId = false,
+    String? signature,
+    String? subject,
+    List<String>? days,
+    String? periodStart,
+    String? periodEnd,
+    List<String>? teachers,
+    List<String>? classrooms,
+    List<String>? classes,
+    String? note,
+    bool? hasFieldEdits,
+    int? createdAt,
+    int? updatedAt,
+  }) {
+    return TimetableCustomization(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      targetCardId:
+          clearTargetCardId ? null : (targetCardId ?? this.targetCardId),
+      signature: signature ?? this.signature,
+      subject: subject ?? this.subject,
+      days: days ?? this.days,
+      periodStart: periodStart ?? this.periodStart,
+      periodEnd: periodEnd ?? this.periodEnd,
+      teachers: teachers ?? this.teachers,
+      classrooms: classrooms ?? this.classrooms,
+      classes: classes ?? this.classes,
+      note: note ?? this.note,
+      hasFieldEdits: hasFieldEdits ?? this.hasFieldEdits,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'type': type.dbValue,
+        'target_card_id': targetCardId,
+        'signature': signature,
+        'subject': subject,
+        'days_json': jsonEncode(days),
+        'period_start': periodStart,
+        'period_end': periodEnd,
+        'teachers_json': jsonEncode(teachers),
+        'classrooms_json': jsonEncode(classrooms),
+        'classes_json': jsonEncode(classes),
+        'note': note,
+        'has_field_edits': hasFieldEdits ? 1 : 0,
+        'created_at': createdAt,
+        'updated_at': updatedAt,
+      };
+
+  static List<String> _parseStringList(Object? raw) {
+    if (raw is! String || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded.map((e) => e.toString()).toList();
+      }
+      return const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  factory TimetableCustomization.fromMap(Map<String, Object?> m) {
+    return TimetableCustomization(
+      id: (m['id'] as String?) ?? '',
+      type: TimetableCustomizationType.fromDbValue(m['type'] as String?),
+      targetCardId: m['target_card_id'] as String?,
+      signature: (m['signature'] as String?) ?? '',
+      subject: (m['subject'] as String?) ?? '',
+      days: _parseStringList(m['days_json']),
+      periodStart: (m['period_start'] as String?) ?? '',
+      periodEnd: (m['period_end'] as String?) ?? '',
+      teachers: _parseStringList(m['teachers_json']),
+      classrooms: _parseStringList(m['classrooms_json']),
+      classes: _parseStringList(m['classes_json']),
+      note: (m['note'] as String?) ?? '',
+      hasFieldEdits: ((m['has_field_edits'] as int?) ?? 0) == 1,
+      createdAt: (m['created_at'] as int?) ?? 0,
+      updatedAt: (m['updated_at'] as int?) ?? 0,
+    );
+  }
 }
 
 class AppSettings {

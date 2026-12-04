@@ -271,14 +271,18 @@ class TimetableService {
     String courseName,
     List<ScheduleEntry> entries, {
     String group = '',
+    bool treatEntriesAsStudentSchedule = false,
   }) {
     if (courseName.trim().isEmpty || entries.isEmpty) return null;
 
     final trimmedGroup = group.trim();
-    final pool = trimmedGroup.isNotEmpty
+    final pool = (!treatEntriesAsStudentSchedule && trimmedGroup.isNotEmpty)
         ? filterByClass(entries, trimmedGroup)
         : <ScheduleEntry>[];
-    final candidates = pool.isNotEmpty ? pool : entries;
+    final candidates =
+        treatEntriesAsStudentSchedule || pool.isEmpty ? entries : pool;
+    final useAllTeachers =
+        treatEntriesAsStudentSchedule || trimmedGroup.isNotEmpty;
 
     final courseNorm = _normalizeSubject(courseName);
     if (courseNorm.isEmpty) return null;
@@ -364,7 +368,7 @@ class TimetableService {
       ..sort((a, b) => b.value.compareTo(a.value));
     final teacher = sortedTeachers.isEmpty
         ? ''
-        : (trimmedGroup.isNotEmpty
+        : (useAllTeachers
             ? sortedTeachers.map((e) => e.key).join(', ')
             : sortedTeachers.first.key);
 
@@ -789,5 +793,559 @@ class TimetableService {
       if (idx != null) return idx;
     }
     return null;
+  }
+
+  /// Stable normalized signature used across Flutter and Android widgets to
+  /// match EduPage entries even when `card_id` changes between exports.
+  static String entrySignature(ScheduleEntry e) {
+    final subj =
+        e.subject.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    final cls = e.classes
+        .map((c) => c.trim().toLowerCase())
+        .where((c) => c.isNotEmpty)
+        .toList()
+      ..sort();
+    final days = sanitizeDays(e.days);
+    return '$subj|${cls.join(",")}|${days.join(",")}|${e.periodStart.trim()}|${e.periodEnd.trim()}';
+  }
+
+  /// Parses `HH:mm` into minutes since midnight (`0..1439`), or `null` if invalid.
+  static int? parseTimeMinutes(String hhmm) {
+    final parts = hhmm.trim().split(':');
+    if (parts.length != 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return h * 60 + m;
+  }
+
+  /// Filters [rawDays] to valid Mon–Fri codes, deduplicates, and sorts Mon..Fri.
+  static List<String> sanitizeDays(List<String> rawDays) {
+    final unique = <String>{};
+    for (final d in rawDays) {
+      final clean = d.trim();
+      if (dayOrder.containsKey(clean)) {
+        unique.add(clean);
+      }
+    }
+    final list = unique.toList()
+      ..sort((a, b) => dayOrder[a]!.compareTo(dayOrder[b]!));
+    return list;
+  }
+
+  static bool _matchesCustomization(
+    TimetableCustomization c,
+    ScheduleEntry e,
+    String sig,
+  ) {
+    if (c.targetCardId != null &&
+        c.targetCardId!.isNotEmpty &&
+        c.targetCardId == e.cardId) {
+      return true;
+    }
+    return c.signature.isNotEmpty && c.signature == sig;
+  }
+
+  static ScheduleEntry? _findLiveEntry(
+    TimetableCustomization c,
+    Map<String, ScheduleEntry> byCardId,
+    Map<String, ScheduleEntry> bySignature,
+  ) {
+    final tid = c.targetCardId;
+    if (tid != null && tid.isNotEmpty) {
+      final hit = byCardId[tid];
+      if (hit != null) return hit;
+    }
+    if (c.signature.isNotEmpty) {
+      return bySignature[c.signature];
+    }
+    return null;
+  }
+
+  /// Resolves the student's effective Mon–Fri schedule by applying local
+  /// [customizations] on top of EduPage [allEntries] for [group].
+  static List<ScheduleEntry> resolveEffectiveTimetable({
+    required List<ScheduleEntry> allEntries,
+    required String group,
+    required List<TimetableCustomization> customizations,
+  }) {
+    final byCardId = <String, ScheduleEntry>{};
+    final bySignature = <String, ScheduleEntry>{};
+    for (final e in allEntries) {
+      byCardId[e.cardId] = e;
+      bySignature.putIfAbsent(entrySignature(e), () => e);
+    }
+
+    final hides = <TimetableCustomization>[];
+    final overrides = <TimetableCustomization>[];
+    final imports = <TimetableCustomization>[];
+    final customs = <TimetableCustomization>[];
+    for (final c in customizations) {
+      switch (c.type) {
+        case TimetableCustomizationType.hide:
+          hides.add(c);
+        case TimetableCustomizationType.override:
+          overrides.add(c);
+        case TimetableCustomizationType.importEntry:
+          imports.add(c);
+        case TimetableCustomizationType.custom:
+          customs.add(c);
+      }
+    }
+
+    final baseEntries = group.trim().isEmpty
+        ? const <ScheduleEntry>[]
+        : filterByClass(allEntries, group);
+
+    final result = <ScheduleEntry>[];
+    final activeCardIds = <String>{};
+    final activeSignatures = <String>{};
+
+    for (final e in baseEntries) {
+      final sig = entrySignature(e);
+      if (hides.any((h) => _matchesCustomization(h, e, sig))) {
+        continue;
+      }
+
+      TimetableCustomization? ov;
+      for (final candidate in overrides) {
+        if (_matchesCustomization(candidate, e, sig)) {
+          ov = candidate;
+          break;
+        }
+      }
+
+      if (ov != null) {
+        final days = sanitizeDays(ov.days);
+        if (days.isNotEmpty) {
+          result.add(
+            ScheduleEntry(
+              cardId: e.cardId,
+              lessonId: e.lessonId,
+              days: days,
+              periodStart: ov.periodStart,
+              periodEnd: ov.periodEnd,
+              subject: ov.subject,
+              teachers: ov.teachers,
+              classes: e.classes,
+              classrooms: ov.classrooms,
+              durationPeriods: e.durationPeriods,
+              note: ov.note,
+              source: ScheduleEntrySource.edited,
+              customizationId: ov.id,
+            ),
+          );
+          activeCardIds.add(e.cardId);
+          activeSignatures.add(sig);
+        }
+      } else {
+        final days = sanitizeDays(e.days);
+        if (days.isNotEmpty) {
+          result.add(
+            e.copyWith(
+              days: days,
+              source: ScheduleEntrySource.official,
+            ),
+          );
+          activeCardIds.add(e.cardId);
+          activeSignatures.add(sig);
+        }
+      }
+    }
+
+    for (final imp in imports) {
+      final live = _findLiveEntry(imp, byCardId, bySignature);
+      final liveSig = live != null ? entrySignature(live) : imp.signature;
+      final isDuplicateActive = live != null &&
+          (activeCardIds.contains(live.cardId) ||
+              (liveSig.isNotEmpty && activeSignatures.contains(liveSig)));
+
+      final sourceGroups =
+          (live != null && live.classes.isNotEmpty) ? live.classes : imp.classes;
+      final sourceGroupLabel = sourceGroups.join(', ');
+
+      if (isDuplicateActive) {
+        if (imp.hasFieldEdits) {
+          final days = sanitizeDays(imp.days);
+          if (days.isNotEmpty) {
+            final idx = result.indexWhere((r) =>
+                r.cardId == live.cardId || entrySignature(r) == liveSig);
+            if (idx >= 0) {
+              result[idx] = result[idx].copyWith(
+                subject: imp.subject,
+                days: days,
+                periodStart: imp.periodStart,
+                periodEnd: imp.periodEnd,
+                teachers: imp.teachers,
+                classrooms: imp.classrooms,
+                note: imp.note,
+                source: ScheduleEntrySource.edited,
+                customizationId: imp.id,
+              );
+            }
+          }
+        }
+        continue;
+      }
+
+      if (live != null && !imp.hasFieldEdits) {
+        final days = sanitizeDays(live.days);
+        if (days.isEmpty) continue;
+        result.add(
+          live.copyWith(
+            days: days,
+            note: imp.note,
+            source: ScheduleEntrySource.imported,
+            customizationId: imp.id,
+            sourceGroup: sourceGroupLabel.isEmpty ? null : sourceGroupLabel,
+          ),
+        );
+        activeCardIds.add(live.cardId);
+        activeSignatures.add(liveSig);
+      } else {
+        final days = sanitizeDays(imp.days);
+        if (days.isEmpty) continue;
+        final resolvedCardId = live?.cardId ?? imp.targetCardId ?? imp.id;
+        result.add(
+          ScheduleEntry(
+            cardId: resolvedCardId,
+            lessonId: live?.lessonId ?? '',
+            days: days,
+            periodStart: imp.periodStart,
+            periodEnd: imp.periodEnd,
+            subject: imp.subject,
+            teachers: imp.teachers,
+            classes: sourceGroups,
+            classrooms: imp.classrooms,
+            durationPeriods: live?.durationPeriods ?? 1,
+            note: imp.note,
+            source: imp.hasFieldEdits
+                ? ScheduleEntrySource.edited
+                : ScheduleEntrySource.imported,
+            customizationId: imp.id,
+            sourceGroup: sourceGroupLabel.isEmpty ? null : sourceGroupLabel,
+          ),
+        );
+        activeCardIds.add(resolvedCardId);
+        if (liveSig.isNotEmpty) activeSignatures.add(liveSig);
+      }
+    }
+
+    for (final c in customs) {
+      final days = sanitizeDays(c.days);
+      if (days.isEmpty) continue;
+      result.add(
+        ScheduleEntry(
+          cardId: c.id,
+          lessonId: '',
+          days: days,
+          periodStart: c.periodStart,
+          periodEnd: c.periodEnd,
+          subject: c.subject,
+          teachers: c.teachers,
+          classes: const [],
+          classrooms: c.classrooms,
+          note: c.note,
+          source: ScheduleEntrySource.custom,
+          customizationId: c.id,
+        ),
+      );
+    }
+
+    result.sort((a, b) {
+      final da = a.days.isEmpty
+          ? 9
+          : a.days.map((d) => dayOrder[d] ?? 9).reduce((x, y) => x < y ? x : y);
+      final db = b.days.isEmpty
+          ? 9
+          : b.days.map((d) => dayOrder[d] ?? 9).reduce((x, y) => x < y ? x : y);
+      if (da != db) return da.compareTo(db);
+      final ta = parseTimeMinutes(a.periodStart);
+      final tb = parseTimeMinutes(b.periodStart);
+      if (ta != null && tb != null && ta != tb) return ta.compareTo(tb);
+      final startCmp = a.periodStart.compareTo(b.periodStart);
+      if (startCmp != 0) return startCmp;
+      return a.subject.compareTo(b.subject);
+    });
+
+    return result;
+  }
+
+  /// Returns base-group entries currently hidden by [customizations], suitable
+  /// for rendering in the "Hidden classes" restore sheet.
+  static List<ScheduleEntry> getHiddenBaseEntries({
+    required List<ScheduleEntry> allEntries,
+    required String group,
+    required List<TimetableCustomization> customizations,
+  }) {
+    final hides = customizations
+        .where((c) => c.type == TimetableCustomizationType.hide)
+        .toList();
+    if (hides.isEmpty) return const [];
+
+    final trimmedGroup = group.trim().toLowerCase();
+    final baseEntries = trimmedGroup.isEmpty
+        ? const <ScheduleEntry>[]
+        : filterByClass(allEntries, group);
+
+    final out = <ScheduleEntry>[];
+    final matchedHideIds = <String>{};
+
+    for (final e in baseEntries) {
+      final sig = entrySignature(e);
+      for (final h in hides) {
+        if (_matchesCustomization(h, e, sig)) {
+          matchedHideIds.add(h.id);
+          out.add(
+            e.copyWith(
+              days: sanitizeDays(e.days),
+              customizationId: h.id,
+              source: ScheduleEntrySource.official,
+            ),
+          );
+          break;
+        }
+      }
+    }
+
+    // Fallback snapshot if EduPage entries aren't loaded (e.g. offline after clearCache).
+    for (final h in hides) {
+      if (matchedHideIds.contains(h.id)) continue;
+      if (trimmedGroup.isNotEmpty &&
+          h.classes.isNotEmpty &&
+          !h.classes.any((c) => c.trim().toLowerCase() == trimmedGroup)) {
+        continue;
+      }
+      final days = sanitizeDays(h.days);
+      out.add(
+        ScheduleEntry(
+          cardId: h.targetCardId ?? h.id,
+          lessonId: '',
+          days: days,
+          periodStart: h.periodStart,
+          periodEnd: h.periodEnd,
+          subject: h.subject,
+          teachers: h.teachers,
+          classes: h.classes,
+          classrooms: h.classrooms,
+          customizationId: h.id,
+        ),
+      );
+    }
+
+    out.sort((a, b) {
+      final da = a.days.isEmpty
+          ? 9
+          : a.days.map((d) => dayOrder[d] ?? 9).reduce((x, y) => x < y ? x : y);
+      final db = b.days.isEmpty
+          ? 9
+          : b.days.map((d) => dayOrder[d] ?? 9).reduce((x, y) => x < y ? x : y);
+      if (da != db) return da.compareTo(db);
+      return a.periodStart.compareTo(b.periodStart);
+    });
+    return out;
+  }
+
+  /// Attempts to rebind EduPage-linked [customizations] to [freshEntries] when
+  /// EduPage publishes a new timetable export (`tt_num`) and `card_id`s shift.
+  /// Returns `(updatedAll, changedOnly)`.
+  static (List<TimetableCustomization>, List<TimetableCustomization>)
+      rebindCustomizations({
+    required List<TimetableCustomization> customizations,
+    required List<ScheduleEntry> freshEntries,
+  }) {
+    if (customizations.isEmpty || freshEntries.isEmpty) {
+      return (customizations, const []);
+    }
+
+    final byCardId = <String, ScheduleEntry>{};
+    final bySignature = <String, ScheduleEntry>{};
+    for (final e in freshEntries) {
+      byCardId[e.cardId] = e;
+      bySignature.putIfAbsent(entrySignature(e), () => e);
+    }
+
+    final updatedAll = <TimetableCustomization>[];
+    final changedOnly = <TimetableCustomization>[];
+
+    for (final c in customizations) {
+      if (c.type == TimetableCustomizationType.custom) {
+        updatedAll.add(c);
+        continue;
+      }
+
+      ScheduleEntry? matched;
+      final tid = c.targetCardId;
+      if (tid != null && tid.isNotEmpty) {
+        matched = byCardId[tid];
+      }
+      if (matched == null && c.signature.isNotEmpty) {
+        matched = bySignature[c.signature];
+      }
+      if (matched == null) {
+        final normSubj = _normalizeSubject(c.subject);
+        final cDays = sanitizeDays(c.days).toSet();
+        final cClasses =
+            c.classes.map((e) => e.trim().toLowerCase()).where((e) => e.isNotEmpty).toSet();
+        for (final e in freshEntries) {
+          if (_normalizeSubject(e.subject) != normSubj) continue;
+          if (e.periodStart.trim() != c.periodStart.trim()) continue;
+          final eDays = sanitizeDays(e.days).toSet();
+          if (cDays.isNotEmpty && !cDays.any(eDays.contains)) continue;
+          if (cClasses.isNotEmpty) {
+            final eClasses = e.classes
+                .map((x) => x.trim().toLowerCase())
+                .where((x) => x.isNotEmpty)
+                .toSet();
+            if (!cClasses.any(eClasses.contains)) continue;
+          }
+          matched = e;
+          break;
+        }
+      }
+
+      if (matched == null) {
+        updatedAll.add(c);
+        continue;
+      }
+
+      final newSig = entrySignature(matched);
+      var next = c;
+      if (c.targetCardId != matched.cardId || c.signature != newSig) {
+        next = next.copyWith(targetCardId: matched.cardId, signature: newSig);
+      }
+
+      if (c.type == TimetableCustomizationType.importEntry && !c.hasFieldEdits) {
+        final cleanDays = sanitizeDays(matched.days);
+        next = next.copyWith(
+          subject: matched.subject,
+          days: cleanDays,
+          periodStart: matched.periodStart,
+          periodEnd: matched.periodEnd,
+          teachers: matched.teachers,
+          classrooms: matched.classrooms,
+          classes: matched.classes,
+        );
+      }
+
+      if (!_customizationEquals(c, next)) {
+        changedOnly.add(next);
+      }
+      updatedAll.add(next);
+    }
+
+    return (updatedAll, changedOnly);
+  }
+
+  static bool _customizationEquals(
+    TimetableCustomization a,
+    TimetableCustomization b,
+  ) {
+    if (a.id != b.id ||
+        a.type != b.type ||
+        a.targetCardId != b.targetCardId ||
+        a.signature != b.signature ||
+        a.subject != b.subject ||
+        a.periodStart != b.periodStart ||
+        a.periodEnd != b.periodEnd ||
+        a.note != b.note ||
+        a.hasFieldEdits != b.hasFieldEdits) {
+      return false;
+    }
+    return _listEquals(a.days, b.days) &&
+        _listEquals(a.teachers, b.teachers) &&
+        _listEquals(a.classrooms, b.classrooms) &&
+        _listEquals(a.classes, b.classes);
+  }
+
+  static bool _listEquals(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static const List<({String start, String end})> _defaultIutPresets = [
+    (start: '09:00', end: '10:20'),
+    (start: '10:30', end: '11:50'),
+    (start: '12:00', end: '13:20'),
+    (start: '13:30', end: '14:50'),
+    (start: '15:00', end: '16:20'),
+    (start: '16:30', end: '17:50'),
+    (start: '18:00', end: '19:20'),
+  ];
+
+  /// Extracts unique valid `(start, end)` slot presets from EduPage [entries],
+  /// falling back to standard IUT class slots when none are available.
+  static List<({String start, String end})> extractPeriodPresets(
+    List<ScheduleEntry> entries,
+  ) {
+    final unique = <String, ({String start, String end})>{};
+    for (final e in entries) {
+      final start = e.periodStart.trim();
+      final end = e.periodEnd.trim();
+      final sMin = parseTimeMinutes(start);
+      final eMin = parseTimeMinutes(end);
+      if (sMin == null || eMin == null || eMin <= sMin) continue;
+      final normalizedStart =
+          '${(sMin ~/ 60).toString().padLeft(2, '0')}:${(sMin % 60).toString().padLeft(2, '0')}';
+      final normalizedEnd =
+          '${(eMin ~/ 60).toString().padLeft(2, '0')}:${(eMin % 60).toString().padLeft(2, '0')}';
+      unique['$normalizedStart-$normalizedEnd'] = (
+        start: normalizedStart,
+        end: normalizedEnd,
+      );
+    }
+    if (unique.isEmpty) return _defaultIutPresets;
+    final list = unique.values.toList()
+      ..sort((a, b) {
+        final sCmp = parseTimeMinutes(a.start)!.compareTo(parseTimeMinutes(b.start)!);
+        if (sCmp != 0) return sCmp;
+        return parseTimeMinutes(a.end)!.compareTo(parseTimeMinutes(b.end)!);
+      });
+    return list;
+  }
+
+  /// Finds entries in [existing] overlapping `[periodStart, periodEnd)` on any
+  /// day in [days], optionally excluding the item being edited.
+  static List<ScheduleEntry> findOverlappingEntries({
+    required List<ScheduleEntry> existing,
+    required List<String> days,
+    required String periodStart,
+    required String periodEnd,
+    String? excludeCardId,
+    String? excludeCustomizationId,
+  }) {
+    final sMin = parseTimeMinutes(periodStart);
+    final eMin = parseTimeMinutes(periodEnd);
+    final daySet = sanitizeDays(days).toSet();
+    if (sMin == null || eMin == null || eMin <= sMin || daySet.isEmpty) {
+      return const [];
+    }
+
+    final overlaps = <ScheduleEntry>[];
+    for (final e in existing) {
+      if (excludeCardId != null &&
+          excludeCardId.isNotEmpty &&
+          e.cardId == excludeCardId) {
+        continue;
+      }
+      if (excludeCustomizationId != null &&
+          excludeCustomizationId.isNotEmpty &&
+          e.customizationId == excludeCustomizationId) {
+        continue;
+      }
+      if (!e.days.any(daySet.contains)) continue;
+      final osMin = parseTimeMinutes(e.periodStart);
+      final oeMin = parseTimeMinutes(e.periodEnd);
+      if (osMin == null || oeMin == null || oeMin <= osMin) continue;
+      if (sMin < oeMin && osMin < eMin) {
+        overlaps.add(e);
+      }
+    }
+    return overlaps;
   }
 }
