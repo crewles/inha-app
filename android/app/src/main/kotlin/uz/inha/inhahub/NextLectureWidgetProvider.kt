@@ -51,7 +51,7 @@ class NextLectureWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.tv_time, "")
                 views.setTextViewText(
                     R.id.tv_subject,
-                    if (snap.group.isEmpty()) {
+                    if (!snap.hasConfiguredSchedule) {
                         if (snap.isRu) "Выберите группу в приложении" else "Select your group in app"
                     } else {
                         if (snap.isRu) "Ближайших пар нет" else "No upcoming classes"

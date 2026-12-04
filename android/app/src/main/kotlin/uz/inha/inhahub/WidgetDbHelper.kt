@@ -19,7 +19,24 @@ data class WidgetLesson(
     val subject: String,
     val teacher: String,
     val room: String,
-    val classes: List<String>
+    val classes: List<String>,
+    val cardId: String = "",
+    val signature: String = ""
+)
+
+private data class WidgetCustomization(
+    val id: String,
+    val type: String,
+    val targetCardId: String?,
+    val signature: String,
+    val subject: String,
+    val days: List<String>,
+    val start: String,
+    val end: String,
+    val teachers: List<String>,
+    val rooms: List<String>,
+    val classes: List<String>,
+    val hasFieldEdits: Boolean
 )
 
 data class WidgetDeadline(
@@ -32,6 +49,7 @@ data class WidgetDeadline(
 data class WidgetSnapshot(
     val isRu: Boolean,
     val group: String,
+    val hasConfiguredSchedule: Boolean,
     val nextLesson: WidgetLesson?,
     val nextDayCode: String?,
     val minsUntilNext: Int?,
@@ -82,6 +100,7 @@ object WidgetDbHelper {
             return WidgetSnapshot(
                 isRu = true,
                 group = "",
+                hasConfiguredSchedule = false,
                 nextLesson = null,
                 nextDayCode = null,
                 minsUntilNext = null,
@@ -98,6 +117,7 @@ object WidgetDbHelper {
         var isRu = true
         var group = ""
         val allLessons = ArrayList<WidgetLesson>()
+        val customizations = ArrayList<WidgetCustomization>()
         val hiddenIds = HashSet<String>()
         val deadlines = ArrayList<WidgetDeadline>()
         var gpa = ""
@@ -134,19 +154,21 @@ object WidgetDbHelper {
 
                 try {
                     sqlite.rawQuery(
-                        "SELECT days_json, period_start, period_end, subject, teachers_json, classes_json, classrooms_json FROM timetable_entries",
+                        "SELECT card_id, days_json, period_start, period_end, subject, teachers_json, classes_json, classrooms_json FROM timetable_entries",
                         null
                     ).use { c ->
                         while (c.moveToNext()) {
-                            val days = parseStringList(c.getString(0))
-                            val start = c.getString(1) ?: ""
-                            val end = c.getString(2) ?: ""
-                            val subject = c.getString(3) ?: ""
-                            val teachers = parseStringList(c.getString(4))
-                            val classes = parseStringList(c.getString(5))
-                            val rooms = parseStringList(c.getString(6))
+                            val cardId = c.getString(0) ?: ""
+                            val days = sanitizeDays(parseStringList(c.getString(1)))
+                            val start = c.getString(2) ?: ""
+                            val end = c.getString(3) ?: ""
+                            val subject = c.getString(4) ?: ""
+                            val teachers = parseStringList(c.getString(5))
+                            val classes = parseStringList(c.getString(6))
+                            val rooms = parseStringList(c.getString(7))
                                 .map { it.replace(roomSuffixRegex, "").trim() }
                                 .filter { it.isNotEmpty() }
+                            val sig = buildSignature(subject, classes, days, start, end)
                             allLessons.add(
                                 WidgetLesson(
                                     days = days,
@@ -155,7 +177,38 @@ object WidgetDbHelper {
                                     subject = subject,
                                     teacher = teachers.firstOrNull() ?: "",
                                     room = rooms.joinToString(", "),
-                                    classes = classes
+                                    classes = classes,
+                                    cardId = cardId,
+                                    signature = sig
+                                )
+                            )
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+
+                try {
+                    sqlite.rawQuery(
+                        "SELECT id, type, target_card_id, signature, subject, days_json, period_start, period_end, teachers_json, classrooms_json, classes_json, has_field_edits FROM timetable_customizations ORDER BY created_at ASC, id ASC",
+                        null
+                    ).use { c ->
+                        while (c.moveToNext()) {
+                            customizations.add(
+                                WidgetCustomization(
+                                    id = c.getString(0) ?: "",
+                                    type = c.getString(1) ?: "",
+                                    targetCardId = c.getString(2),
+                                    signature = c.getString(3) ?: "",
+                                    subject = c.getString(4) ?: "",
+                                    days = sanitizeDays(parseStringList(c.getString(5))),
+                                    start = c.getString(6) ?: "",
+                                    end = c.getString(7) ?: "",
+                                    teachers = parseStringList(c.getString(8)),
+                                    rooms = parseStringList(c.getString(9))
+                                        .map { it.replace(roomSuffixRegex, "").trim() }
+                                        .filter { it.isNotEmpty() },
+                                    classes = parseStringList(c.getString(10)),
+                                    hasFieldEdits = c.getInt(11) == 1
                                 )
                             )
                         }
@@ -261,12 +314,8 @@ object WidgetDbHelper {
         } catch (_: Exception) {
         }
 
-        val groupLower = group.lowercase()
-        val groupLessons = if (groupLower.isEmpty()) {
-            emptyList()
-        } else {
-            allLessons.filter { l -> l.classes.any { it.trim().lowercase() == groupLower } }
-        }
+        val groupLessons = resolveEffectiveLessons(allLessons, group, customizations)
+        val hasConfiguredSchedule = group.isNotEmpty() || customizations.isNotEmpty()
 
         val isWeekday = todayIdx in 0..4
         val todayCode = if (isWeekday) dayNames[todayIdx] else ""
@@ -281,6 +330,7 @@ object WidgetDbHelper {
         return WidgetSnapshot(
             isRu = isRu,
             group = group,
+            hasConfiguredSchedule = hasConfiguredSchedule,
             nextLesson = nextLesson,
             nextDayCode = nextDayCode,
             minsUntilNext = minsUntil,
@@ -292,6 +342,174 @@ object WidgetDbHelper {
             activeCourseCount = activeCourses,
             pendingDeadlines = deadlines
         )
+    }
+
+    private fun sanitizeDays(rawDays: List<String>): List<String> {
+        val set = LinkedHashSet<String>()
+        for (d in rawDays) {
+            val clean = d.trim()
+            if (dayNames.contains(clean)) {
+                set.add(clean)
+            }
+        }
+        return set.sortedBy { dayNames.indexOf(it) }
+    }
+
+    private fun buildSignature(
+        subject: String,
+        classes: List<String>,
+        days: List<String>,
+        start: String,
+        end: String
+    ): String {
+        val subj = subject.trim().lowercase().replace(Regex("\\s+"), " ")
+        val cls = classes.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.sorted()
+        val cleanDays = sanitizeDays(days)
+        return "$subj|${cls.joinToString(",")}|${cleanDays.joinToString(",")}|${start.trim()}|${end.trim()}"
+    }
+
+    private fun matchesCustomization(c: WidgetCustomization, lesson: WidgetLesson): Boolean {
+        if (!c.targetCardId.isNullOrEmpty() && c.targetCardId == lesson.cardId) {
+            return true
+        }
+        return c.signature.isNotEmpty() && c.signature == lesson.signature
+    }
+
+    private fun resolveEffectiveLessons(
+        allLessons: List<WidgetLesson>,
+        group: String,
+        customizations: List<WidgetCustomization>
+    ): List<WidgetLesson> {
+        val byCardId = HashMap<String, WidgetLesson>(allLessons.size)
+        val bySignature = HashMap<String, WidgetLesson>(allLessons.size)
+        for (l in allLessons) {
+            if (l.cardId.isNotEmpty()) byCardId[l.cardId] = l
+            if (l.signature.isNotEmpty() && !bySignature.containsKey(l.signature)) {
+                bySignature[l.signature] = l
+            }
+        }
+
+        val hides = customizations.filter { it.type == "hide" }
+        val overrides = customizations.filter { it.type == "override" }
+        val imports = customizations.filter { it.type == "import" }
+        val customs = customizations.filter { it.type == "custom" }
+
+        val groupLower = group.trim().lowercase()
+        val baseLessons = if (groupLower.isEmpty()) {
+            emptyList()
+        } else {
+            allLessons.filter { l -> l.classes.any { it.trim().lowercase() == groupLower } }
+        }
+
+        val result = ArrayList<WidgetLesson>()
+        val activeCardIds = HashSet<String>()
+        val activeSignatures = HashSet<String>()
+
+        for (l in baseLessons) {
+            if (hides.any { matchesCustomization(it, l) }) continue
+            val ov = overrides.firstOrNull { matchesCustomization(it, l) }
+            if (ov != null) {
+                if (ov.days.isNotEmpty()) {
+                    result.add(
+                        WidgetLesson(
+                            days = ov.days,
+                            start = ov.start,
+                            end = ov.end,
+                            subject = ov.subject,
+                            teacher = ov.teachers.joinToString(", "),
+                            room = ov.rooms.joinToString(", "),
+                            classes = l.classes,
+                            cardId = l.cardId,
+                            signature = l.signature
+                        )
+                    )
+                    if (l.cardId.isNotEmpty()) activeCardIds.add(l.cardId)
+                    if (l.signature.isNotEmpty()) activeSignatures.add(l.signature)
+                }
+            } else if (l.days.isNotEmpty()) {
+                result.add(l)
+                if (l.cardId.isNotEmpty()) activeCardIds.add(l.cardId)
+                if (l.signature.isNotEmpty()) activeSignatures.add(l.signature)
+            }
+        }
+
+        for (imp in imports) {
+            val live = (!imp.targetCardId.isNullOrEmpty()).let { hasId ->
+                if (hasId) byCardId[imp.targetCardId] else null
+            } ?: if (imp.signature.isNotEmpty()) bySignature[imp.signature] else null
+
+            val liveSig = live?.signature ?: imp.signature
+            val isDuplicate = live != null &&
+                ((live.cardId.isNotEmpty() && activeCardIds.contains(live.cardId)) ||
+                    (liveSig.isNotEmpty() && activeSignatures.contains(liveSig)))
+
+            if (isDuplicate) {
+                if (imp.hasFieldEdits && imp.days.isNotEmpty() && live != null) {
+                    val idx = result.indexOfFirst {
+                        (live.cardId.isNotEmpty() && it.cardId == live.cardId) ||
+                            (liveSig.isNotEmpty() && it.signature == liveSig)
+                    }
+                    if (idx >= 0) {
+                        result[idx] = WidgetLesson(
+                            days = imp.days,
+                            start = imp.start,
+                            end = imp.end,
+                            subject = imp.subject,
+                            teacher = imp.teachers.joinToString(", "),
+                            room = imp.rooms.joinToString(", "),
+                            classes = result[idx].classes,
+                            cardId = live.cardId,
+                            signature = liveSig
+                        )
+                    }
+                }
+                continue
+            }
+
+            if (live != null && !imp.hasFieldEdits) {
+                if (live.days.isEmpty()) continue
+                result.add(live)
+                if (live.cardId.isNotEmpty()) activeCardIds.add(live.cardId)
+                if (liveSig.isNotEmpty()) activeSignatures.add(liveSig)
+            } else {
+                if (imp.days.isEmpty()) continue
+                val cid = live?.cardId ?: imp.targetCardId ?: imp.id
+                result.add(
+                    WidgetLesson(
+                        days = imp.days,
+                        start = imp.start,
+                        end = imp.end,
+                        subject = imp.subject,
+                        teacher = imp.teachers.joinToString(", "),
+                        room = imp.rooms.joinToString(", "),
+                        classes = live?.classes ?: imp.classes,
+                        cardId = cid,
+                        signature = liveSig
+                    )
+                )
+                if (cid.isNotEmpty()) activeCardIds.add(cid)
+                if (liveSig.isNotEmpty()) activeSignatures.add(liveSig)
+            }
+        }
+
+        for (c in customs) {
+            if (c.days.isEmpty()) continue
+            result.add(
+                WidgetLesson(
+                    days = c.days,
+                    start = c.start,
+                    end = c.end,
+                    subject = c.subject,
+                    teacher = c.teachers.joinToString(", "),
+                    room = c.rooms.joinToString(", "),
+                    classes = emptyList(),
+                    cardId = c.id,
+                    signature = ""
+                )
+            )
+        }
+
+        return result
     }
 
     private fun findNextLesson(

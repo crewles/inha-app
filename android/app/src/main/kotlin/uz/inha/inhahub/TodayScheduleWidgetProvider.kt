@@ -109,7 +109,7 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.empty_container, View.VISIBLE)
                 views.setTextViewText(
                     R.id.tv_empty,
-                    if (snap.group.isEmpty()) {
+                    if (!snap.hasConfiguredSchedule) {
                         if (snap.isRu) "Выберите группу в Расписании" else "Select a group in Timetable"
                     } else {
                         if (snap.isRu) "Сегодня пар нет" else "No classes today"
@@ -117,7 +117,7 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
                 )
                 views.setTextViewText(
                     R.id.tv_empty_sub,
-                    if (snap.group.isEmpty()) {
+                    if (!snap.hasConfiguredSchedule) {
                         if (snap.isRu) "Нажмите, чтобы открыть приложение" else "Tap to open app"
                     } else {
                         if (snap.isRu) "Отдыхайте — день свободен" else "Enjoy your free day"
