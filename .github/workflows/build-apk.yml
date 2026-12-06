@@ -159,6 +159,7 @@ jobs:
 
   build-ios:
     needs: resolve-version
+    if: needs.resolve-version.outputs.is_prerelease != 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -188,7 +189,12 @@ jobs:
 
   publish-release:
     needs: [resolve-version, build-android, build-ios]
-    if: github.ref_type == 'tag' || inputs.publish_release == true
+    if: |
+      always() &&
+      needs.resolve-version.result == 'success' &&
+      needs.build-android.result == 'success' &&
+      (needs.build-ios.result == 'success' || needs.build-ios.result == 'skipped') &&
+      (github.ref_type == 'tag' || inputs.publish_release == true)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -207,6 +213,12 @@ jobs:
           TAG="${{ needs.resolve-version.outputs.tag }}"
           APK="release-assets/inha-app-${TAG}-arm64.apk"
           IPA="release-assets/inha-app-${TAG}-ios-unsigned.ipa"
+          ASSETS=("$APK")
+          RELEASE_TITLE="Inha App $TAG (Android)"
+          if [ -f "$IPA" ]; then
+            ASSETS+=("$IPA")
+            RELEASE_TITLE="Inha App $TAG (Android & iOS)"
+          fi
           IS_PRERELEASE="${{ needs.resolve-version.outputs.is_prerelease }}"
           NOTES_FILE=""
           if [ -f "docs/releases/${TAG}.txt" ]; then
@@ -216,12 +228,12 @@ jobs:
           fi
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" "$IPA" --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
             if [ -n "$NOTES_FILE" ]; then
               gh release edit "$TAG" --notes-file "$NOTES_FILE"
             fi
           else
-            ARGS=("$TAG" "$APK" "$IPA" "--target" "${{ github.sha }}" "--title" "Inha App $TAG (Android & iOS)")
+            ARGS=("$TAG" "${ASSETS[@]}" "--target" "${{ github.sha }}" "--title" "$RELEASE_TITLE")
             if [ -n "$NOTES_FILE" ]; then
               ARGS+=("--notes-file" "$NOTES_FILE")
             else
