@@ -878,8 +878,8 @@ class S {
       ? 'Разработчики никогда не видят ваш Student ID, пароли, оценки или файлы. Приложение не использует свои серверы и работает напрямую с порталами университета.'
       : 'Developers never see your Student ID, passwords, grades, or files. There are no middleman developer servers — everything stays between your phone and Inha portals.';
   String get privacyHeroStatus => isRu
-      ? 'Прямой обмен данными только с серверами Инха'
-      : 'Direct connection to Inha University portals';
+      ? 'Учебные данные и пароли идут только на серверы Инха'
+      : 'Credentials & academic data go strictly to Inha portals';
   String get privacySectionTitle =>
       isRu ? 'Главные гарантии приватности' : 'Core Privacy Guarantees';
   String get privacySectionSub => isRu
@@ -915,6 +915,10 @@ class S {
       isRu ? 'Официальное расписание пар' : 'Official lecture timetable';
   String get privacyBadgeDirect => isRu ? 'Напрямую' : 'Direct';
   String get privacyBadgeOfficial => isRu ? 'Официально' : 'Official';
+  String get privacyEndpointUpdatesSub => isRu
+      ? 'Только проверка и доставка обновлений (версия, платформа и анонимный ID установки; без личных данных)'
+      : 'App updates & patches only (version, platform & anonymous install ID; zero personal data)';
+  String get privacyBadgeUpdates => isRu ? 'Обновления' : 'Updates';
   String get privacyCard3Overline =>
       isRu ? 'ХРАНЕНИЕ И ОЧИСТКА' : 'STORAGE & REMOVAL';
   String get privacyCard3Title =>

@@ -7,6 +7,7 @@ import 'package:inhahub/models/models.dart';
 import 'package:inhahub/services/update_service.dart';
 import 'package:inhahub/state/app_state.dart';
 import 'package:inhahub/ui/screens/courses_screen.dart';
+import 'package:inhahub/ui/screens/privacy_policy_screen.dart';
 import 'package:inhahub/ui/screens/settings_screen.dart';
 import 'package:inhahub/ui/theme/app_theme.dart';
 import 'package:inhahub/ui/widgets/expressive_sheets.dart';
@@ -361,6 +362,23 @@ void main() {
       expect(find.text('v1.3.0'), findsOneWidget);
       expect(find.text('Faster timetable sync'), findsOneWidget);
       expect(find.text('Download & Install'), findsOneWidget);
+    });
+
+    testWidgets(
+        'PrivacyPolicyScreen discloses GitHub and Shorebird update endpoints',
+        (tester) async {
+      final app = _TestAppState();
+      await tester.pumpWidget(_wrapScreen(app, const PrivacyPolicyScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('api.github.com • api.shorebird.dev'),
+        250,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('api.github.com • api.shorebird.dev'), findsOneWidget);
+      expect(find.text('Updates'), findsOneWidget);
     });
   });
 }
