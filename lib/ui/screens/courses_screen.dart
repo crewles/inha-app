@@ -194,6 +194,85 @@ class CoursesScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
+            ] else if (app.isOtaPatchReady && !app.otaBannerDismissed) ...[
+              ExpressiveCard(
+                key: const ValueKey('ota_patch_banner'),
+                borderRadius: 20,
+                color: cs.tertiaryContainer,
+                padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                onTap: () {
+                  AppHaptics.medium();
+                  app.restartToApplyPatch();
+                },
+                child: Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.restart_alt_rounded,
+                        color: cs.onTertiaryContainer,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.otaPatchReadyTitle,
+                            style: tt.labelLarge?.copyWith(
+                              color: cs.onTertiaryContainer,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            s.otaPatchReadyBody,
+                            style: tt.labelSmall?.copyWith(
+                              color: cs.onTertiaryContainer,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey('ota_restart_btn'),
+                      onPressed: () {
+                        AppHaptics.medium();
+                        app.restartToApplyPatch();
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: cs.onTertiaryContainer,
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: Text(
+                        s.restartNowBtn,
+                        style: tt.labelLarge?.copyWith(
+                          color: cs.onTertiaryContainer,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('ota_dismiss_btn'),
+                      tooltip: MaterialLocalizations.of(context)
+                          .closeButtonTooltip,
+                      constraints:
+                          const BoxConstraints(minWidth: 48, minHeight: 48),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: cs.onTertiaryContainer,
+                      ),
+                      onPressed: () {
+                        AppHaptics.selection();
+                        app.dismissOtaBanner();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
             ],
             if (hasPastCourses) ...[
               ExpressiveSegmentedControl<bool>(

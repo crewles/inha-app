@@ -1015,7 +1015,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       key: const ValueKey('check_updates_btn'),
                       borderRadius: BorderRadius.circular(14),
                       onTap: () async {
-                        if (app.isCheckingUpdate) return;
+                        if (app.isCheckingUpdate || app.isDownloadingOtaPatch) {
+                          return;
+                        }
+                        if (app.isOtaPatchReady && app.availableUpdate == null) {
+                          AppHaptics.medium();
+                          final restarted = await app.restartToApplyPatch();
+                          if (!restarted && context.mounted) {
+                            showQuickToast(context, s.patchDownloadedToast);
+                          }
+                          return;
+                        }
                         AppHaptics.light();
                         final res = await app.checkForUpdate();
                         if (!context.mounted) return;
@@ -1023,6 +1033,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             res.release != null) {
                           await showUpdateAvailableSheet(
                               context, res.release!);
+                        } else if (res.status == UpdateCheckStatus.patchReady) {
+                          showQuickToast(context, s.patchDownloadedToast);
                         } else if (res.status == UpdateCheckStatus.upToDate) {
                           showQuickToast(context, s.upToDateToast);
                         } else if (res.status ==
@@ -1062,7 +1074,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     ),
                                     Text(
                                       s.checkUpdatesSub(
-                                          UpdateService.currentVersion),
+                                        UpdateService.currentVersion,
+                                        patchNumber: app.currentPatchNumber,
+                                      ),
                                       style: tt.bodySmall?.copyWith(
                                         color: cs.onSurfaceVariant,
                                       ),
@@ -1071,7 +1085,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              if (app.isCheckingUpdate)
+                              if (app.isCheckingUpdate ||
+                                  app.isDownloadingOtaPatch)
                                 SizedBox(
                                   width: 18,
                                   height: 18,
@@ -1087,6 +1102,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       app.availableUpdate!.version),
                                   backgroundColor: cs.primary,
                                   foregroundColor: cs.onPrimary,
+                                  fontWeight: FontWeight.w700,
+                                )
+                              else if (app.isOtaPatchReady)
+                                ExpressivePill(
+                                  label: s.restartNowBtn,
+                                  backgroundColor: cs.tertiaryContainer,
+                                  foregroundColor: cs.onTertiaryContainer,
                                   fontWeight: FontWeight.w700,
                                 )
                               else

@@ -737,9 +737,14 @@ class S {
   String get appUpdatesTitle => isRu ? 'Обновления' : 'App Updates';
   String get checkUpdatesTitle =>
       isRu ? 'Проверить обновления' : 'Check for updates';
-  String checkUpdatesSub(String ver) => isRu
-      ? 'Текущая версия v$ver • GitHub Releases'
-      : 'Current version v$ver • GitHub Releases';
+  String checkUpdatesSub(String ver, {int? patchNumber}) {
+    final patchSuffix = patchNumber != null
+        ? (isRu ? ' (патч #$patchNumber)' : ' (patch #$patchNumber)')
+        : '';
+    return isRu
+        ? 'Текущая версия v$ver$patchSuffix • GitHub Releases'
+        : 'Current version v$ver$patchSuffix • GitHub Releases';
+  }
   String get updateAvailableTitle =>
       isRu ? 'Доступно обновление' : 'Update Available';
   String updateAvailableBadge(String ver) => isRu ? 'Новая v$ver' : 'New v$ver';
@@ -748,6 +753,22 @@ class S {
       isRu ? 'Скачать и установить' : 'Download & Install';
   String downloadingUpdatePct(int pct) =>
       isRu ? 'Скачивание... $pct%' : 'Downloading... $pct%';
+  String get installingUpdateLabel =>
+      isRu ? 'Открытие установщика...' : 'Opening installer...';
+  String get installFailedFallback => isRu
+      ? 'Не удалось запустить установщик. Попробуйте скачать через браузер.'
+      : 'Could not launch installer. Try downloading in browser.';
+  String get fallbackBrowserBtn =>
+      isRu ? 'Скачать через браузер' : 'Download in browser';
+  String get otaPatchReadyTitle =>
+      isRu ? 'Быстрое обновление готово' : 'Quick Update Ready';
+  String get otaPatchReadyBody => isRu
+      ? 'Исправления загружены. Перезапустите приложение, чтобы применить.'
+      : 'Fixes are downloaded. Restart the app to apply.';
+  String get restartNowBtn => isRu ? 'Перезапустить' : 'Restart';
+  String get patchDownloadedToast => isRu
+      ? 'Быстрое обновление загружено — перезапустите приложение'
+      : 'Quick update downloaded — restart to apply';
   String get openOnGithubBtn => isRu ? 'Открыть на GitHub' : 'Open on GitHub';
   String get githubRepoTitle =>
       isRu ? 'Исходный код на GitHub' : 'Source Code on GitHub';

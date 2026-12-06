@@ -77,6 +77,24 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Check Shorebird configuration
+        id: shorebird_cfg
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          if [ -n "$SHOREBIRD_TOKEN" ] && [ -f shorebird.yaml ] && ! grep -q 'REPLACE_WITH_SHOREBIRD_APP_ID' shorebird.yaml; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Shorebird OTA release mode enabled."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Shorebird not configured yet; building standard Flutter release APK."
+          fi
+
+      - uses: shorebirdtech/setup-shorebird@v1
+        if: steps.shorebird_cfg.outputs.enabled == 'true'
+        with:
+          cache: true
+
       - name: Configure Android Release Signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -104,10 +122,34 @@ jobs:
         run: flutter test --no-pub
 
       - name: Build arm64 Release APK
-        run: flutter build apk --release --target-platform android-arm64 --build-name="${{ needs.resolve-version.outputs.version }}" --build-number=$((100 + GITHUB_RUN_NUMBER))
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          BUILD_NAME="${{ needs.resolve-version.outputs.version }}"
+          BUILD_NUM=$((100 + GITHUB_RUN_NUMBER))
+          if [ "${{ steps.shorebird_cfg.outputs.enabled }}" = "true" ]; then
+            shorebird release android \
+              --artifact=apk \
+              --target-platform=android-arm64 \
+              --build-name="$BUILD_NAME" \
+              --build-number="$BUILD_NUM"
+          else
+            flutter build apk --release \
+              --target-platform android-arm64 \
+              --build-name="$BUILD_NAME" \
+              --build-number="$BUILD_NUM"
+          fi
 
       - name: Package APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk "inha-app-${{ needs.resolve-version.outputs.tag }}-arm64.apk"
+        run: |
+          if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
+            cp build/app/outputs/flutter-apk/app-release.apk "inha-app-${{ needs.resolve-version.outputs.tag }}-arm64.apk"
+          elif [ -f build/app/outputs/apk/release/app-release.apk ]; then
+            cp build/app/outputs/apk/release/app-release.apk "inha-app-${{ needs.resolve-version.outputs.tag }}-arm64.apk"
+          else
+            echo "::error::Built release APK not found in expected output directories."
+            exit 1
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -149,6 +191,8 @@ jobs:
     if: github.ref_type == 'tag' || inputs.publish_release == true
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
@@ -164,10 +208,25 @@ jobs:
           APK="release-assets/inha-app-${TAG}-arm64.apk"
           IPA="release-assets/inha-app-${TAG}-ios-unsigned.ipa"
           IS_PRERELEASE="${{ needs.resolve-version.outputs.is_prerelease }}"
+          NOTES_FILE=""
+          if [ -f "docs/releases/${TAG}.txt" ]; then
+            NOTES_FILE="docs/releases/${TAG}.txt"
+          elif [ -f "docs/releases/${TAG}.md" ]; then
+            NOTES_FILE="docs/releases/${TAG}.md"
+          fi
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" "$IPA" --clobber
+            if [ -n "$NOTES_FILE" ]; then
+              gh release edit "$TAG" --notes-file "$NOTES_FILE"
+            fi
           else
-            ARGS=("$TAG" "$APK" "$IPA" "--target" "${{ github.sha }}" "--title" "Inha App $TAG (Android & iOS)" "--generate-notes")
+            ARGS=("$TAG" "$APK" "$IPA" "--target" "${{ github.sha }}" "--title" "Inha App $TAG (Android & iOS)")
+            if [ -n "$NOTES_FILE" ]; then
+              ARGS+=("--notes-file" "$NOTES_FILE")
+            else
+              ARGS+=("--generate-notes")
+            fi
             if [ "$IS_PRERELEASE" = "true" ]; then
               ARGS+=("--prerelease")
             fi

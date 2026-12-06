@@ -105,9 +105,18 @@ class MainActivity : FlutterActivity() {
                             val key = call.argument<String>("widget") ?: ""
                             result.success(requestPinWidget(key))
                         }
+                        "canRequestPackageInstalls" -> {
+                            result.success(canRequestPackageInstalls())
+                        }
+                        "openUnknownSourcesSettings" -> {
+                            result.success(openUnknownSourcesSettings())
+                        }
                         "installApk" -> {
                             val path = call.argument<String>("path") ?: ""
                             result.success(installApk(path))
+                        }
+                        "restartApp" -> {
+                            result.success(restartApp())
                         }
                         else -> result.notImplemented()
                     }
@@ -132,23 +141,50 @@ class MainActivity : FlutterActivity() {
         return mgr.requestPinAppWidget(ComponentName(this, cls), null, null)
     }
 
-    private fun installApk(path: String): Boolean {
-        val file = File(path)
-        if (!file.exists()) return false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+    private fun canRequestPackageInstalls(): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
+    }
+
+    private fun openUnknownSourcesSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return try {
             val permIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
                 data = Uri.parse("package:$packageName")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(permIntent)
-            return false
+            true
+        } catch (_: Throwable) {
+            false
         }
-        val uri = FileProvider.getUriForFile(this, "$packageName.update_provider", file)
-        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
+    private fun installApk(path: String): String {
+        val file = File(path)
+        if (!file.exists()) return "file_missing"
+        if (!canRequestPackageInstalls()) {
+            openUnknownSourcesSettings()
+            return "permission_required"
         }
-        startActivity(installIntent)
+        return try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.update_provider", file)
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(installIntent)
+            "started"
+        } catch (_: Throwable) {
+            "error"
+        }
+    }
+
+    private fun restartApp(): Boolean {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        val component = launchIntent.component ?: return false
+        val restartIntent = Intent.makeRestartActivityTask(component)
+        startActivity(restartIntent)
+        Runtime.getRuntime().exit(0)
         return true
     }
 }

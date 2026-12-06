@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -26,8 +27,10 @@ class AppState extends ChangeNotifier {
   final EclassService eclass = EclassService();
   final InsService _ins = InsService();
   final TimetableService _timetable = TimetableService();
-  final UpdateService _updater = UpdateService();
+  final UpdateService _updater;
   final AiReviewService aiReviewer = AiReviewService();
+
+  AppState({UpdateService? updater}) : _updater = updater ?? UpdateService();
 
   bool isInitializing = true;
   bool isSyncing = false;
@@ -62,6 +65,12 @@ class AppState extends ChangeNotifier {
   String timetableUpdateNoticeTtNum = '';
   AppReleaseInfo? availableUpdate;
   bool updateBannerDismissed = false;
+  int? currentPatchNumber;
+  int? pendingPatchNumber;
+  bool isOtaPatchReady = false;
+  bool isDownloadingOtaPatch = false;
+  bool otaBannerDismissed = false;
+  Future<void>? _otaCheckFuture;
   String? profileAvatarPath;
   bool hasCustomAvatar = false;
   List<String> _groupHints = [];
@@ -407,6 +416,7 @@ class AppState extends ChangeNotifier {
     if (timetableEntries.isEmpty) {
       syncTimetable(silent: true);
     }
+    unawaited(_updater.cleanupCachedApks());
     checkForUpdate(silent: true);
   }
 
@@ -1641,11 +1651,25 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      final res = await _updater.checkForUpdate();
+      currentPatchNumber ??= await _updater.readCurrentPatchNumber();
+      final results = await Future.wait<dynamic>([
+        _updater.checkForUpdate(),
+        _checkOtaPatch(),
+      ]);
+      final res = results[0] as UpdateCheckResult;
       if (res.status == UpdateCheckStatus.available) {
         availableUpdate = res.release;
-      } else if (res.status == UpdateCheckStatus.upToDate) {
+        return res;
+      }
+      if (res.status == UpdateCheckStatus.upToDate) {
         availableUpdate = null;
+      }
+      if (isOtaPatchReady) {
+        return UpdateCheckResult(
+          status: UpdateCheckStatus.patchReady,
+          release: res.release,
+          patchNumber: pendingPatchNumber,
+        );
       }
       return res;
     } finally {
@@ -1654,9 +1678,58 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> _checkOtaPatch() {
+    if (_otaCheckFuture != null) return _otaCheckFuture!;
+    if (!_updater.isOtaAvailable) return Future.value();
+    final future = _runOtaPatchCheck().whenComplete(() {
+      _otaCheckFuture = null;
+    });
+    _otaCheckFuture = future;
+    return future;
+  }
+
+  Future<void> _runOtaPatchCheck() async {
+    try {
+      currentPatchNumber ??= await _updater.readCurrentPatchNumber();
+      final res = await _updater.checkAndDownloadOtaPatch(
+        onDownloading: () {
+          isDownloadingOtaPatch = true;
+          notifyListeners();
+        },
+      );
+      if (res.status == OtaPatchStatus.restartRequired) {
+        isOtaPatchReady = true;
+        pendingPatchNumber = res.nextPatchNumber;
+        if (res.downloadedNow) {
+          otaBannerDismissed = false;
+          AppLogger.instance.info(
+            'UPDATE',
+            'Shorebird OTA patch #${res.nextPatchNumber ?? "?"} downloaded; restart required',
+          );
+        }
+      } else if (res.status == OtaPatchStatus.error) {
+        AppLogger.instance.warn(
+          'UPDATE',
+          'Shorebird OTA patch check/download failed: ${res.errorMessage}',
+        );
+      }
+    } finally {
+      isDownloadingOtaPatch = false;
+    }
+  }
+
   void dismissUpdateBanner() {
     updateBannerDismissed = true;
     notifyListeners();
+  }
+
+  void dismissOtaBanner() {
+    otaBannerDismissed = true;
+    notifyListeners();
+  }
+
+  Future<bool> restartToApplyPatch() async {
+    return UpdateService.restartApp();
   }
 
   // ── Settings & Reminders ────────────────────────────────────
