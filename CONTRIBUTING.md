@@ -1,19 +1,19 @@
-# Участие в разработке Inha App
+# Contributing to Inha App
 
-Спасибо за интерес к развитию **Inha App**! Приветствуются баг-репорты, идеи улучшений и Pull Request'ы от студентов и разработчиков.
+Thank you for your interest in contributing to **Inha App**! Bug reports, feature ideas, and pull requests from students and developers are welcome.
 
-## Как можно помочь
-- **Сообщить об ошибке** — откройте Issue с описанием шагов воспроизведения, версии приложения (см. «Настройки»), модели устройства и, при наличии, анонимизированного лога ошибки.
-- **Предложить улучшение** — опишите сценарий использования и ожидаемое поведение экрана, парсера или виджета.
-- **Отправить Pull Request** — сделайте форк репозитория, внесите изменения в отдельной ветке и откройте PR в ветку `main`.
+## How You Can Help
+- **Report a bug** — open an Issue with steps to reproduce, the app version (see Settings), device model, and an anonymized error log if available.
+- **Suggest an improvement** — describe the use case and expected behavior of the screen, parser, or widget.
+- **Submit a Pull Request** — fork the repository, make your changes on a separate branch, and open a PR targeting `main`.
 
-## Локальная настройка
+## Local Setup
 
-Требования:
-- **Flutter** (channel `stable`, Dart SDK `^3.5.0`)
-- **JDK 21** и **Android SDK** (`compileSdk 36`, `minSdk 24`)
+Requirements:
+- **Flutter** (`stable` channel, Dart SDK `^3.5.0`)
+- **JDK 21** and **Android SDK** (`compileSdk 36`, `minSdk 24`)
 
-Базовые команды:
+Common commands:
 ```bash
 flutter pub get
 flutter test
@@ -21,28 +21,28 @@ flutter analyze
 flutter build apk --debug
 ```
 
-## Структура проекта
-- `lib/models/` — доменные модели (`Course`, `Assignment`, `ScheduleEntry`, `InsData` и др.)
-- `lib/services/` — клиенты и парсеры `eClass`, `INS`, `EduPage Timetable`, уведомлений, калькулятора GPA и автообновлений
-- `lib/data/` — локальное хранилище SQLite (`AppDatabase`)
-- `lib/state/` — управление состоянием приложения (`AppState`)
-- `lib/l10n/strings.dart` — русская и английская локализация (`RU` / `EN`)
-- `lib/ui/` — экраны, темы Material 3, карточки, bottom sheets и тактильный отклик
-- `android/app/src/main/kotlin/uz/inha/inhahub/` — нативный Android-код (виджеты рабочего стола, WorkManager, установка APK)
-- `test/` — unit и widget-тесты
+## Project Structure
+- `lib/models/` — domain models (`Course`, `Assignment`, `ScheduleEntry`, `InsData`, etc.)
+- `lib/services/` — clients and parsers for `eClass`, `INS`, `EduPage Timetable`, notifications, GPA calculator, and auto-updates
+- `lib/data/` — local SQLite storage (`AppDatabase`)
+- `lib/state/` — application state management (`AppState`)
+- `lib/l10n/strings.dart` — Russian and English localization (`RU` / `EN`)
+- `lib/ui/` — screens, Material 3 themes, cards, bottom sheets, and haptic feedback
+- `android/app/src/main/kotlin/uz/inha/inhahub/` — native Android code (home-screen widgets, WorkManager, APK installer)
+- `test/` — unit and widget tests
 
-## Безопасность и приватность
-Ни при каких обстоятельствах **не коммитьте** и не прикладывайте в публичные Issues/PR:
-- реальные студенческие ID, пароли, cookie-сессии и токены;
-- персональные выгрузки HTML/XML из `eClass` или `INS` с оценками и ФИО студентов;
-- локальные базы SQLite (`*.db`, `-wal`, `-shm`);
-- ключи подписи и конфиги (`android/key.properties`, `*.jks`, `*.keystore`).
+## Security & Privacy
+Under no circumstances should you **commit** or attach to public Issues/PRs:
+- real student IDs, passwords, session cookies, or tokens;
+- personal HTML/XML dumps from `eClass` or `INS` containing student grades or full names;
+- local SQLite databases (`*.db`, `-wal`, `-shm`);
+- signing keys or configs (`android/key.properties`, `*.jks`, `*.keystore`).
 
-Для парсеров в тестах используйте только обезличенные или синтетические HTML-фикстуры.
+Use only anonymized or synthetic HTML fixtures for parser tests.
 
-## Чек-лист перед отправкой PR
-1. `flutter test` и `flutter analyze` проходят без ошибок.
-2. Все новые тексты интерфейса добавлены сразу для обоих языков (`RU` и `EN`) в `lib/l10n/strings.dart`.
-3. Изменения UI проверены в светлой и тёмной темах (`Material 3`).
-4. Сообщения коммитов оформлены в стиле Conventional Commits (например, `feat(ui): ...`, `fix(parser): ...`, `docs: ...`).
-5. Для правок только документации без пересборки релиза добавляйте `[skip ci]` в заголовок коммита.
+## Pull Request Checklist
+1. `flutter test` and `flutter analyze` pass with zero errors.
+2. All new UI copy is added for both languages (`RU` and `EN`) in `lib/l10n/strings.dart`.
+3. UI changes are verified in both light and dark themes (`Material 3`).
+4. Commit messages follow Conventional Commits (for example, `feat(ui): ...`, `fix(parser): ...`, `docs: ...`).
+5. For documentation-only edits that do not require rebuilding a release, include `[skip ci]` in the commit title.
