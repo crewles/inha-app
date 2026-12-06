@@ -232,14 +232,14 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     final app = context.read<AppState>();
     final s = app.s;
 
-    if (app.allAssignments.isEmpty) {
+    if (app.activeAssignments.isEmpty) {
       try {
         await app.syncAllAssignments();
       } catch (_) {}
       if (!mounted) return;
     }
 
-    final uploadable = app.allAssignments
+    final uploadable = app.activeAssignments
         .where((a) => a.assignId != null && !a.isGradedOnly)
         .toList()
       ..sort((a, b) {

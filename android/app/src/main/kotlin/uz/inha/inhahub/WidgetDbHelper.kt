@@ -219,7 +219,12 @@ object WidgetDbHelper {
                 try {
                     val nowSecQuery = System.currentTimeMillis() / 1000L
                     sqlite.rawQuery(
-                        "SELECT id, name, course_name, due, due_timestamp, status, grade FROM assignments",
+                        """
+                        SELECT a.id, a.name, a.course_name, a.due, a.due_timestamp, a.status, a.grade
+                        FROM assignments a
+                        WHERE NOT EXISTS (SELECT 1 FROM courses WHERE is_current = 1)
+                           OR EXISTS (SELECT 1 FROM courses c WHERE c.id = a.course_id AND c.is_current = 1)
+                        """.trimIndent(),
                         null
                     ).use { c ->
                         while (c.moveToNext()) {

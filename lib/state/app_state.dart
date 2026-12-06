@@ -88,19 +88,31 @@ class AppState extends ChangeNotifier {
   S get s => S(settings.language);
   bool get isLoggedIn => credentials != null;
 
-  List<Course> get visibleCourses {
-    if (settings.showAllCourses) return courses;
+  List<Course> get currentCourses {
     final current = courses.where((c) => c.isCurrent).toList();
     return current.isNotEmpty ? current : courses;
   }
 
+  List<Course> get visibleCourses =>
+      settings.showAllCourses ? courses : currentCourses;
+
   bool isAssignmentHidden(String id) => hiddenAssignmentIds.contains(id);
 
-  List<Assignment> get activeAssignments =>
-      allAssignments.where((a) => !hiddenAssignmentIds.contains(a.id)).toList();
+  List<Assignment> get _currentSemesterAssignments {
+    if (courses.isEmpty) return allAssignments;
+    final currentIds = currentCourses.map((c) => c.id).toSet();
+    return allAssignments
+        .where((a) => currentIds.contains(a.courseId))
+        .toList();
+  }
 
-  List<Assignment> get hiddenAssignments =>
-      allAssignments.where((a) => hiddenAssignmentIds.contains(a.id)).toList();
+  List<Assignment> get activeAssignments => _currentSemesterAssignments
+      .where((a) => !hiddenAssignmentIds.contains(a.id))
+      .toList();
+
+  List<Assignment> get hiddenAssignments => _currentSemesterAssignments
+      .where((a) => hiddenAssignmentIds.contains(a.id))
+      .toList();
 
   List<Assignment> get eclassDraftAssignments =>
       activeAssignments.where((a) => a.isDraft).toList();
@@ -829,7 +841,7 @@ class AppState extends ChangeNotifier {
       if (isOffline) return;
       final cachedById = {for (final a in allAssignments) a.id: a};
       final oldIds = allAssignments.map((a) => a.id).toSet();
-      final targetCourses = visibleCourses;
+      final targetCourses = currentCourses;
       final ids = targetCourses.map((c) => c.id).toList();
       final nameMap = {for (final c in courses) c.id: c.name};
 
@@ -918,7 +930,7 @@ class AppState extends ChangeNotifier {
       if (settings.notificationsEnabled && settings.notifyNewAssignments) {
         final newAssigns = NotificationDiff.diffNewAssignments(
           oldIds: oldIds,
-          fetched: allAssignments,
+          fetched: _currentSemesterAssignments,
           hiddenIds: hiddenAssignmentIds,
         );
         for (final a in newAssigns) {
@@ -933,7 +945,7 @@ class AppState extends ChangeNotifier {
       if (settings.notificationsEnabled && settings.notifyAssignmentUpdates) {
         final updateEvents = NotificationDiff.diffAssignmentUpdates(
           oldById: cachedById,
-          fetched: allAssignments,
+          fetched: _currentSemesterAssignments,
           hiddenIds: hiddenAssignmentIds,
         );
         await _notifyAssignmentUpdateEvents(updateEvents);
@@ -987,7 +999,7 @@ class AppState extends ChangeNotifier {
     try {
       await syncCourses(silent: true);
       if (isOffline) return;
-      for (final c in visibleCourses) {
+      for (final c in currentCourses) {
         await syncCourseDetails(c);
       }
       await syncTimetable(silent: true);
