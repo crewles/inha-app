@@ -3,11 +3,8 @@ package uz.inha.inhahub
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
-import androidx.core.content.FileProvider
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
@@ -16,7 +13,6 @@ import androidx.work.WorkManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 class MainActivity : FlutterActivity() {
@@ -105,16 +101,6 @@ class MainActivity : FlutterActivity() {
                             val key = call.argument<String>("widget") ?: ""
                             result.success(requestPinWidget(key))
                         }
-                        "canRequestPackageInstalls" -> {
-                            result.success(canRequestPackageInstalls())
-                        }
-                        "openUnknownSourcesSettings" -> {
-                            result.success(openUnknownSourcesSettings())
-                        }
-                        "installApk" -> {
-                            val path = call.argument<String>("path") ?: ""
-                            result.success(installApk(path))
-                        }
                         "restartApp" -> {
                             result.success(restartApp())
                         }
@@ -139,44 +125,6 @@ class MainActivity : FlutterActivity() {
         val mgr = AppWidgetManager.getInstance(this)
         if (!mgr.isRequestPinAppWidgetSupported) return false
         return mgr.requestPinAppWidget(ComponentName(this, cls), null, null)
-    }
-
-    private fun canRequestPackageInstalls(): Boolean {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
-    }
-
-    private fun openUnknownSourcesSettings(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-        return try {
-            val permIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                data = Uri.parse("package:$packageName")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(permIntent)
-            true
-        } catch (_: Throwable) {
-            false
-        }
-    }
-
-    private fun installApk(path: String): String {
-        val file = File(path)
-        if (!file.exists()) return "file_missing"
-        if (!canRequestPackageInstalls()) {
-            openUnknownSourcesSettings()
-            return "permission_required"
-        }
-        return try {
-            val uri = FileProvider.getUriForFile(this, "$packageName.update_provider", file)
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(installIntent)
-            "started"
-        } catch (_: Throwable) {
-            "error"
-        }
     }
 
     private fun restartApp(): Boolean {

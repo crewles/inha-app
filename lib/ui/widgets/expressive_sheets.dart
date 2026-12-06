@@ -1,7 +1,3 @@
-import 'dart:io';
-
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -407,200 +403,42 @@ Future<void> showCompletionBreakdownSheet(
 
 Future<void> showUpdateAvailableSheet(
   BuildContext context,
-  AppReleaseInfo release, {
-  UpdateService? updateService,
-}) async {
+  AppReleaseInfo release,
+) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     shape: _sheetShape,
-    builder: (ctx) => _UpdateAvailableSheetBody(
-      release: release,
-      updateService: updateService,
-    ),
+    builder: (ctx) => _UpdateAvailableSheetBody(release: release),
   );
 }
 
 class _UpdateAvailableSheetBody extends StatefulWidget {
   final AppReleaseInfo release;
-  final UpdateService? updateService;
-  const _UpdateAvailableSheetBody({
-    required this.release,
-    this.updateService,
-  });
+  const _UpdateAvailableSheetBody({required this.release});
 
   @override
   State<_UpdateAvailableSheetBody> createState() =>
       _UpdateAvailableSheetBodyState();
 }
 
-class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody>
-    with WidgetsBindingObserver {
-  late final UpdateService _updater = widget.updateService ?? UpdateService();
-  bool _downloading = false;
-  bool _installing = false;
-  double _progress = 0;
+class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody> {
   String? _error;
-  String? _hint;
-  String? _pendingApkPath;
-  bool _waitingForPermission = false;
-  CancelToken? _cancelToken;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _cancelToken?.cancel('sheet_disposed');
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        _waitingForPermission &&
-        _pendingApkPath != null) {
-      _resumeInstallAfterPermission();
-    }
-  }
-
-  Future<void> _resumeInstallAfterPermission() async {
-    if (_installing) return;
-    final path = _pendingApkPath;
-    if (path == null) return;
-    final allowed = await UpdateService.canRequestPackageInstalls();
-    if (!mounted || !allowed || _installing) return;
-    if (!await File(path).exists()) {
-      setState(() {
-        _waitingForPermission = false;
-        _pendingApkPath = null;
-        _hint = null;
-      });
-      return;
-    }
-    setState(() {
-      _waitingForPermission = false;
-      _hint = null;
-    });
-    await _launchInstaller(path);
-  }
-
-  Future<void> _launchInstaller(String path) async {
-    final s = context.read<AppState>().s;
-    setState(() {
-      _installing = true;
-      _error = null;
-    });
-    final res = await UpdateService.installApk(path);
-    if (!mounted) return;
-    setState(() {
-      _installing = false;
-    });
-    switch (res) {
-      case ApkInstallResult.started:
-        Navigator.pop(context);
-        break;
-      case ApkInstallResult.permissionRequired:
-        setState(() {
-          _pendingApkPath = path;
-          _waitingForPermission = true;
-          _hint = s.installPermissionPrompt;
-        });
-        showQuickToast(context, s.installPermissionPrompt);
-        break;
-      case ApkInstallResult.failed:
-        setState(() {
-          _error = s.installFailedFallback;
-        });
-        break;
-    }
-  }
-
-  void _cancelDownload() {
-    AppHaptics.selection();
-    _cancelToken?.cancel('user_cancelled');
-    if (mounted) {
-      setState(() {
-        _downloading = false;
-        _progress = 0;
-      });
-    }
-  }
 
   Future<void> _downloadAndInstall() async {
-    final s = context.read<AppState>().s;
     AppHaptics.medium();
-
-    if (kIsWeb || !Platform.isAndroid || widget.release.apkUrl == null) {
-      final url = widget.release.apkUrl ?? widget.release.htmlUrl;
-      try {
-        await launchUrl(
-          Uri.parse(url),
-          mode: LaunchMode.externalApplication,
-        );
-        if (mounted) Navigator.pop(context);
-      } catch (e) {
-        if (mounted) setState(() => _error = e.toString());
-      }
-      return;
-    }
-
-    if (_pendingApkPath != null && await File(_pendingApkPath!).exists()) {
-      await _launchInstaller(_pendingApkPath!);
-      return;
-    }
-
-    final token = CancelToken();
-    setState(() {
-      _cancelToken = token;
-      _downloading = true;
-      _progress = 0;
-      _error = null;
-      _hint = null;
-    });
-
+    final url = widget.release.apkUrl ?? widget.release.htmlUrl;
     try {
-      final path = await _updater.downloadApk(
-        widget.release,
-        cancelToken: token,
-        onProgress: (received, total) {
-          final effectiveTotal = total > 0 ? total : widget.release.apkSize;
-          if (mounted && effectiveTotal > 0) {
-            setState(
-              () => _progress = (received / effectiveTotal).clamp(0.0, 1.0),
-            );
-          }
-        },
+      await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
       );
       if (!mounted) return;
-      setState(() {
-        _downloading = false;
-        _pendingApkPath = path;
-      });
-      await _launchInstaller(path);
-    } on DioException catch (e) {
-      if (CancelToken.isCancel(e)) return;
-      if (mounted) {
-        setState(() {
-          _downloading = false;
-          _error = s.installFailedFallback;
-        });
-      }
+      Navigator.pop(context);
     } catch (e) {
       if (mounted) {
-        setState(() {
-          _downloading = false;
-          _error = e.toString();
-        });
-      }
-    } finally {
-      if (identical(_cancelToken, token)) {
-        _cancelToken = null;
+        setState(() => _error = e.toString());
       }
     }
   }
@@ -611,7 +449,6 @@ class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody>
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final rel = widget.release;
-    final pct = (_progress * 100).round();
 
     return SafeArea(
       child: Padding(
@@ -717,81 +554,6 @@ class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody>
                 ),
               ),
             ),
-            if (_downloading) ...[
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    s.downloadingUpdatePct(pct),
-                    style: tt.labelMedium?.copyWith(
-                      color: cs.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '$pct%',
-                        style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-                      ),
-                      const SizedBox(width: 8),
-                      TextButton(
-                        onPressed: _cancelDownload,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(48, 36),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          tapTargetSize: MaterialTapTargetSize.padded,
-                        ),
-                        child: Text(s.cancel),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: _progress > 0 ? _progress : null,
-                  minHeight: 8,
-                  backgroundColor: cs.surfaceContainerHighest,
-                  color: cs.primary,
-                ),
-              ),
-            ] else if (_installing) ...[
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: cs.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      s.installingUpdateLabel,
-                      style: tt.labelMedium?.copyWith(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (_hint != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                _hint!,
-                style: tt.bodySmall?.copyWith(color: cs.primary),
-              ),
-            ],
             if (_error != null) ...[
               const SizedBox(height: 10),
               Text(
@@ -804,9 +566,7 @@ class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody>
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: FilledButton.icon(
-                  onPressed: (_downloading || _installing)
-                      ? null
-                      : _downloadAndInstall,
+                  onPressed: _downloadAndInstall,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(48, 48),
                     tapTargetSize: MaterialTapTargetSize.padded,
@@ -834,10 +594,8 @@ class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody>
               child: FilledButton.tonalIcon(
                 onPressed: () {
                   AppHaptics.selection();
-                  final fallbackUrl =
-                      _error != null ? (rel.apkUrl ?? rel.htmlUrl) : rel.htmlUrl;
                   launchUrl(
-                    Uri.parse(fallbackUrl),
+                    Uri.parse(rel.htmlUrl),
                     mode: LaunchMode.externalApplication,
                   );
                 },
@@ -852,7 +610,7 @@ class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody>
                   child: Icon(Icons.open_in_new_rounded, size: 18),
                 ),
                 label: Text(
-                  _error != null ? s.fallbackBrowserBtn : s.openOnGithubBtn,
+                  s.openOnGithubBtn,
                   textAlign: TextAlign.center,
                 ),
               ),

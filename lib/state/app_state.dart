@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -416,7 +415,6 @@ class AppState extends ChangeNotifier {
     if (timetableEntries.isEmpty) {
       syncTimetable(silent: true);
     }
-    unawaited(_updater.cleanupCachedApks());
     checkForUpdate(silent: true);
   }
 

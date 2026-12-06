@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart' as shorebird;
 
 import '../models/models.dart';
@@ -12,8 +10,6 @@ import '../models/models.dart';
 enum UpdateCheckStatus { available, patchReady, upToDate, unavailable, error }
 
 enum OtaPatchStatus { unavailable, upToDate, outdated, restartRequired, error }
-
-enum ApkInstallResult { started, permissionRequired, failed }
 
 class OtaPatchResult {
   final OtaPatchStatus status;
@@ -117,8 +113,8 @@ class ShorebirdOtaClient implements OtaPatchClient {
 }
 
 /// Checks GitHub Releases and Shorebird OTA patches for `crewles/inha-app`,
-/// and bridges native Android platform actions (APK installer, app restart,
-/// home-screen widget updates/pinning).
+/// and bridges native Android platform actions (app restart and home-screen
+/// widget updates/pinning).
 class UpdateService {
   static const String currentVersion = '1.2.12';
   static const String repoOwner = 'crewles';
@@ -134,12 +130,10 @@ class UpdateService {
 
   final Dio _dio;
   final OtaPatchClient _otaClient;
-  final Future<Directory> Function() _tempDirProvider;
 
   UpdateService({
     Dio? dio,
     OtaPatchClient? otaClient,
-    Future<Directory> Function()? tempDirProvider,
   })  : _dio = dio ??
             Dio(
               BaseOptions(
@@ -152,8 +146,7 @@ class UpdateService {
                 },
               ),
             ),
-        _otaClient = otaClient ?? ShorebirdOtaClient(),
-        _tempDirProvider = tempDirProvider ?? getTemporaryDirectory;
+        _otaClient = otaClient ?? ShorebirdOtaClient();
 
   bool get isOtaAvailable => _otaClient.isAvailable;
 
@@ -318,155 +311,6 @@ class UpdateService {
         status: UpdateCheckStatus.error,
         errorMessage: e.toString(),
       );
-    }
-  }
-
-  Future<Directory> _getUpdatesDir() async {
-    final tempDir = await _tempDirProvider();
-    return Directory(p.join(tempDir.path, 'updates'));
-  }
-
-  /// Removes stale `.part` and obsolete `.apk` files from previous updates.
-  ///
-  /// Freshly downloaded APKs for a version newer than [currentVersion] are
-  /// preserved for up to [maxAge] so they survive Android 11+ killing the app
-  /// process when the user grants "Install unknown apps".
-  Future<void> cleanupCachedApks({
-    Duration maxAge = const Duration(hours: 24),
-  }) async {
-    try {
-      final updatesDir = await _getUpdatesDir();
-      if (!await updatesDir.exists()) return;
-      final now = DateTime.now();
-      final versionRe = RegExp(r'(\d+\.\d+\.\d+)');
-      await for (final entity in updatesDir.list()) {
-        if (entity is! File) continue;
-        try {
-          final name = p.basename(entity.path).toLowerCase();
-          if (name.endsWith('.apk')) {
-            final match = versionRe.firstMatch(name);
-            final isNewer = match != null &&
-                compareVersions(match.group(1)!, currentVersion) > 0;
-            if (isNewer) {
-              final modified = await entity.lastModified();
-              if (now.difference(modified) < maxAge) {
-                continue;
-              }
-            }
-          }
-          await entity.delete();
-        } catch (_) {}
-      }
-    } catch (_) {}
-  }
-
-  Future<String> downloadApk(
-    AppReleaseInfo release, {
-    void Function(int received, int total)? onProgress,
-    CancelToken? cancelToken,
-  }) async {
-    final url = release.apkUrl;
-    if (url == null || url.isEmpty) {
-      throw Exception('APK asset not found in release ${release.tagName}');
-    }
-    final updatesDir = await _getUpdatesDir();
-    if (!await updatesDir.exists()) {
-      await updatesDir.create(recursive: true);
-    }
-    final rawName = release.apkName?.isNotEmpty == true
-        ? release.apkName!
-        : 'inha-app-${release.version}.apk';
-    final safeName = p.basename(rawName).replaceAll(RegExp(r'[^\w.\-]'), '_');
-    final outPath = p.join(updatesDir.path, safeName);
-    final outFile = File(outPath);
-
-    // Reuse an already verified cached APK (e.g. after returning from Settings).
-    if (await outFile.exists()) {
-      final existingLen = await outFile.length();
-      if (existingLen > 0 &&
-          (release.apkSize <= 0 || existingLen == release.apkSize)) {
-        onProgress?.call(existingLen, existingLen);
-        return outPath;
-      }
-    }
-
-    final partPath = '$outPath.part';
-    final partFile = File(partPath);
-    if (await partFile.exists()) {
-      try {
-        await partFile.delete();
-      } catch (_) {}
-    }
-
-    try {
-      await _dio.download(
-        url,
-        partPath,
-        cancelToken: cancelToken,
-        onReceiveProgress: onProgress,
-        options: Options(
-          receiveTimeout: const Duration(minutes: 5),
-          headers: const {'Accept': 'application/octet-stream'},
-          validateStatus: (status) =>
-              status != null && status >= 200 && status < 300,
-        ),
-      );
-      if (!await partFile.exists()) {
-        throw Exception('Downloaded APK file is missing');
-      }
-      final downloadedLen = await partFile.length();
-      if (downloadedLen <= 0 ||
-          (release.apkSize > 0 && downloadedLen != release.apkSize)) {
-        throw Exception('Incomplete APK download ($downloadedLen bytes)');
-      }
-      if (await outFile.exists()) {
-        await outFile.delete();
-      }
-      await partFile.rename(outPath);
-      return outPath;
-    } catch (_) {
-      if (await partFile.exists()) {
-        try {
-          await partFile.delete();
-        } catch (_) {}
-      }
-      rethrow;
-    }
-  }
-
-  static Future<bool> canRequestPackageInstalls() async {
-    try {
-      final res =
-          await _platformChannel.invokeMethod<bool>('canRequestPackageInstalls');
-      return res ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  static Future<bool> openUnknownSourcesSettings() async {
-    try {
-      final res = await _platformChannel
-          .invokeMethod<bool>('openUnknownSourcesSettings');
-      return res ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  static Future<ApkInstallResult> installApk(String filePath) async {
-    try {
-      final res = await _platformChannel
-          .invokeMethod<dynamic>('installApk', {'path': filePath});
-      if (res == 'started' || res == true) {
-        return ApkInstallResult.started;
-      }
-      if (res == 'permission_required') {
-        return ApkInstallResult.permissionRequired;
-      }
-      return ApkInstallResult.failed;
-    } catch (_) {
-      return ApkInstallResult.failed;
     }
   }
 

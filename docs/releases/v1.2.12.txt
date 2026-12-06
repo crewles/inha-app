@@ -1,17 +1,17 @@
-Last manual APK update!
-Starting from v1.2.12, bug fixes and improvements install automatically inside the app — no more downloading APKs for every fix. Rare major updates will also download and install directly in-app without using Downloads.
+Last routine APK update!
+Starting from v1.2.12, bug fixes and improvements install automatically inside the app — no more downloading APKs for every fix. New APKs will only be needed for rare major native updates.
 
-Это последнее обновление через браузер!
-Начиная с v1.2.12, фиксы и улучшения будут приходить автоматически внутри приложения — больше не нужно качать APK ради каждого исправления. Редкие крупные релизы тоже будут ставиться прямо из приложения без папки «Загрузки».
+Последнее обычное обновление через APK!
+Начиная с v1.2.12, багфиксы и улучшения будут приходить автоматически внутри приложения — больше не нужно скачивать APK ради каждого исправления. Новый APK понадобится только для редких крупных нативных обновлений.
 
 What's New in 1.2.12:
-• Automatic background updates (OTA patches) & in-app APK installer
+• Automatic background updates (Shorebird OTA patches) with one-tap restart
 • Timetable editor: edit, hide, add custom classes, and import classes from other EduPage groups
 • Assignments, scanner & Deadlines widget now show only current-semester courses
 • Home screen widgets reflect timetable edits, list all teachers, and sort classes accurately by time
 
 Что нового в 1.2.12:
-• Автоматические фоновые обновления (OTA-патчи) и встроенная установка APK без «Загрузок»
+• Автоматические фоновые обновления (OTA-патчи) с перезапуском в одно нажатие
 • Редактор расписания: правки, скрытие, свои пары и добавление пар из других групп EduPage
 • Вкладка «Задания», сканер и виджет дедлайнов теперь показывают только курсы текущего семестра
 • Виджеты рабочего стола учитывают правки расписания, показывают всех преподавателей и точно сортируют пары по времени
