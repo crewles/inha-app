@@ -120,7 +120,7 @@ class ShorebirdOtaClient implements OtaPatchClient {
 /// and bridges native Android platform actions (APK installer, app restart,
 /// home-screen widget updates/pinning).
 class UpdateService {
-  static const String currentVersion = '1.2.11';
+  static const String currentVersion = '1.2.12';
   static const String repoOwner = 'crewles';
   static const String repoName = 'inha-app';
   static const String latestReleaseApi =
