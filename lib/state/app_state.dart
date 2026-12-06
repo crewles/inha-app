@@ -69,6 +69,21 @@ class AppState extends ChangeNotifier {
   bool _assignmentsSyncInFlight = false;
   bool _assignmentsSyncedThisSession = false;
   bool _privateFilesSyncInFlight = false;
+  int _customIdSeq = 0;
+
+  List<ScheduleEntry>? _cachedEffectiveEntries;
+  List<ScheduleEntry>? _cachedEffectiveSourceEntries;
+  int _cachedEffectiveSourceEntriesLen = -1;
+  List<TimetableCustomization>? _cachedEffectiveSourceCustomizations;
+  int _cachedEffectiveSourceCustomizationsLen = -1;
+  String? _cachedEffectiveGroup;
+
+  List<ScheduleEntry>? _cachedHiddenEntries;
+  List<ScheduleEntry>? _cachedHiddenSourceEntries;
+  int _cachedHiddenSourceEntriesLen = -1;
+  List<TimetableCustomization>? _cachedHiddenSourceCustomizations;
+  int _cachedHiddenSourceCustomizationsLen = -1;
+  String? _cachedHiddenGroup;
 
   S get s => S(settings.language);
   bool get isLoggedIn => credentials != null;
@@ -197,19 +212,70 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  List<ScheduleEntry> get effectiveTimetableEntries =>
+  List<ScheduleEntry> get effectiveTimetableEntries {
+    final entries = timetableEntries;
+    final customizations = timetableCustomizations;
+    final group = settings.timetableGroup;
+    if (_cachedEffectiveEntries != null &&
+        identical(_cachedEffectiveSourceEntries, entries) &&
+        _cachedEffectiveSourceEntriesLen == entries.length &&
+        identical(_cachedEffectiveSourceCustomizations, customizations) &&
+        _cachedEffectiveSourceCustomizationsLen == customizations.length &&
+        _cachedEffectiveGroup == group) {
+      return _cachedEffectiveEntries!;
+    }
+    final resolved = List<ScheduleEntry>.unmodifiable(
       TimetableService.resolveEffectiveTimetable(
-        allEntries: timetableEntries,
-        group: settings.timetableGroup,
-        customizations: timetableCustomizations,
-      );
+        allEntries: entries,
+        group: group,
+        customizations: customizations,
+      ),
+    );
+    _cachedEffectiveSourceEntries = entries;
+    _cachedEffectiveSourceEntriesLen = entries.length;
+    _cachedEffectiveSourceCustomizations = customizations;
+    _cachedEffectiveSourceCustomizationsLen = customizations.length;
+    _cachedEffectiveGroup = group;
+    _cachedEffectiveEntries = resolved;
+    return resolved;
+  }
 
-  List<ScheduleEntry> get hiddenBaseTimetableEntries =>
+  List<ScheduleEntry> get hiddenBaseTimetableEntries {
+    final entries = timetableEntries;
+    final customizations = timetableCustomizations;
+    final group = settings.timetableGroup;
+    if (_cachedHiddenEntries != null &&
+        identical(_cachedHiddenSourceEntries, entries) &&
+        _cachedHiddenSourceEntriesLen == entries.length &&
+        identical(_cachedHiddenSourceCustomizations, customizations) &&
+        _cachedHiddenSourceCustomizationsLen == customizations.length &&
+        _cachedHiddenGroup == group) {
+      return _cachedHiddenEntries!;
+    }
+    final resolved = List<ScheduleEntry>.unmodifiable(
       TimetableService.getHiddenBaseEntries(
-        allEntries: timetableEntries,
-        group: settings.timetableGroup,
-        customizations: timetableCustomizations,
-      );
+        allEntries: entries,
+        group: group,
+        customizations: customizations,
+      ),
+    );
+    _cachedHiddenSourceEntries = entries;
+    _cachedHiddenSourceEntriesLen = entries.length;
+    _cachedHiddenSourceCustomizations = customizations;
+    _cachedHiddenSourceCustomizationsLen = customizations.length;
+    _cachedHiddenGroup = group;
+    _cachedHiddenEntries = resolved;
+    return resolved;
+  }
+
+  bool isRemovableTimetableEntry(ScheduleEntry entry) {
+    if (entry.source == ScheduleEntrySource.custom ||
+        entry.source == ScheduleEntrySource.imported) {
+      return true;
+    }
+    final existing = _findCustomizationById(entry.customizationId);
+    return existing?.type == TimetableCustomizationType.importEntry;
+  }
 
   bool get hasTimetableCustomizations => timetableCustomizations.isNotEmpty;
 
@@ -1184,6 +1250,68 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  ScheduleEntry? _findBaseEntryForCustomization(TimetableCustomization c) {
+    final tid = c.targetCardId;
+    if (tid != null && tid.isNotEmpty) {
+      for (final e in timetableEntries) {
+        if (e.cardId == tid) return e;
+      }
+    }
+    if (c.signature.isNotEmpty) {
+      for (final e in timetableEntries) {
+        if (TimetableService.entrySignature(e) == c.signature) return e;
+      }
+    }
+    return null;
+  }
+
+  ({
+    String subject,
+    List<String> days,
+    String periodStart,
+    String periodEnd,
+    List<String> classrooms,
+    List<String> teachers,
+    String note,
+  }) _normalizeAndValidateEntryFields({
+    required String subject,
+    required List<String> days,
+    required String periodStart,
+    required String periodEnd,
+    required List<String> classrooms,
+    required List<String> teachers,
+    required String note,
+  }) {
+    final cleanSubject = subject.trim();
+    if (cleanSubject.isEmpty) {
+      throw ArgumentError.value(subject, 'subject', 'Subject cannot be empty');
+    }
+    final cleanDays = TimetableService.sanitizeDays(days);
+    if (cleanDays.isEmpty) {
+      throw ArgumentError.value(days, 'days', 'At least one Mon-Fri day is required');
+    }
+    final cleanStart = periodStart.trim();
+    final cleanEnd = periodEnd.trim();
+    final sMin = TimetableService.parseTimeMinutes(cleanStart);
+    final eMin = TimetableService.parseTimeMinutes(cleanEnd);
+    if (sMin == null || eMin == null || eMin <= sMin) {
+      throw ArgumentError(
+        'Invalid class time range: "$cleanStart" - "$cleanEnd"',
+      );
+    }
+    return (
+      subject: cleanSubject,
+      days: cleanDays,
+      periodStart: cleanStart,
+      periodEnd: cleanEnd,
+      classrooms:
+          classrooms.map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
+      teachers:
+          teachers.map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
+      note: note.trim(),
+    );
+  }
+
   void _upsertCustomizationInMemory(TimetableCustomization item) {
     final idx = timetableCustomizations.indexWhere((c) => c.id == item.id);
     if (idx >= 0) {
@@ -1244,13 +1372,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> restoreAllHiddenTimetableEntries() async {
-    final hides = timetableCustomizations
-        .where((c) => c.type == TimetableCustomizationType.hide)
-        .toList();
-    if (hides.isEmpty) return;
-    for (final h in hides) {
-      await _db.deleteTimetableCustomization(h.id);
-    }
+    final hasHides = timetableCustomizations
+        .any((c) => c.type == TimetableCustomizationType.hide);
+    if (!hasHides) return;
+    await _db.deleteTimetableCustomizationsByType(TimetableCustomizationType.hide);
     timetableCustomizations = timetableCustomizations
         .where((c) => c.type != TimetableCustomizationType.hide)
         .toList();
@@ -1267,46 +1392,29 @@ class AppState extends ChangeNotifier {
     required List<String> teachers,
     required String note,
   }) async {
+    final cleaned = _normalizeAndValidateEntryFields(
+      subject: subject,
+      days: days,
+      periodStart: periodStart,
+      periodEnd: periodEnd,
+      classrooms: classrooms,
+      teachers: teachers,
+      note: note,
+    );
     final now = DateTime.now().millisecondsSinceEpoch;
-    final cleanDays = TimetableService.sanitizeDays(days);
-    final cleanSubject = subject.trim();
-    final cleanStart = periodStart.trim();
-    final cleanEnd = periodEnd.trim();
-    final cleanRooms =
-        classrooms.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-    final cleanTeachers =
-        teachers.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-    final cleanNote = note.trim();
 
     final existing = _findCustomizationById(original.customizationId);
-    if (original.source == ScheduleEntrySource.custom && existing != null) {
-      final updated = existing.copyWith(
-        subject: cleanSubject,
-        days: cleanDays,
-        periodStart: cleanStart,
-        periodEnd: cleanEnd,
-        classrooms: cleanRooms,
-        teachers: cleanTeachers,
-        note: cleanNote,
-        hasFieldEdits: true,
-        updatedAt: now,
-      );
-      await _db.upsertTimetableCustomization(updated);
-      _upsertCustomizationInMemory(updated);
-      await _afterTimetableCustomizationsChanged();
-      return;
-    }
-
     if (existing != null &&
-        existing.type == TimetableCustomizationType.importEntry) {
+        (original.source == ScheduleEntrySource.custom ||
+            existing.type == TimetableCustomizationType.importEntry)) {
       final updated = existing.copyWith(
-        subject: cleanSubject,
-        days: cleanDays,
-        periodStart: cleanStart,
-        periodEnd: cleanEnd,
-        classrooms: cleanRooms,
-        teachers: cleanTeachers,
-        note: cleanNote,
+        subject: cleaned.subject,
+        days: cleaned.days,
+        periodStart: cleaned.periodStart,
+        periodEnd: cleaned.periodEnd,
+        classrooms: cleaned.classrooms,
+        teachers: cleaned.teachers,
+        note: cleaned.note,
         hasFieldEdits: true,
         updatedAt: now,
       );
@@ -1322,14 +1430,14 @@ class AppState extends ChangeNotifier {
       type: TimetableCustomizationType.override,
       targetCardId: base.cardId,
       signature: TimetableService.entrySignature(base),
-      subject: cleanSubject,
-      days: cleanDays,
-      periodStart: cleanStart,
-      periodEnd: cleanEnd,
-      teachers: cleanTeachers,
-      classrooms: cleanRooms,
+      subject: cleaned.subject,
+      days: cleaned.days,
+      periodStart: cleaned.periodStart,
+      periodEnd: cleaned.periodEnd,
+      teachers: cleaned.teachers,
+      classrooms: cleaned.classrooms,
       classes: base.classes,
-      note: cleanNote,
+      note: cleaned.note,
       hasFieldEdits: true,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -1339,33 +1447,31 @@ class AppState extends ChangeNotifier {
     await _afterTimetableCustomizationsChanged();
   }
 
-  Future<void> revertTimetableEntry(ScheduleEntry entry) async {
+  Future<bool> revertTimetableEntry(ScheduleEntry entry) async {
     final existing = _findCustomizationById(entry.customizationId);
-    if (existing == null) return;
+    if (existing == null) return false;
     if (existing.type == TimetableCustomizationType.override) {
       await _db.deleteTimetableCustomization(existing.id);
       timetableCustomizations =
           timetableCustomizations.where((c) => c.id != existing.id).toList();
       await _afterTimetableCustomizationsChanged();
-      return;
+      return true;
     }
     if (existing.type == TimetableCustomizationType.importEntry) {
-      final live = _findBaseEntryFor(entry);
+      final live = _findBaseEntryForCustomization(existing) ??
+          _findBaseEntryFor(entry);
+      if (live == null) return false;
       final now = DateTime.now().millisecondsSinceEpoch;
       final reverted = existing.copyWith(
-        targetCardId: live?.cardId ?? existing.targetCardId,
-        signature: live != null
-            ? TimetableService.entrySignature(live)
-            : existing.signature,
-        subject: live?.subject ?? existing.subject,
-        days: live != null
-            ? TimetableService.sanitizeDays(live.days)
-            : existing.days,
-        periodStart: live?.periodStart ?? existing.periodStart,
-        periodEnd: live?.periodEnd ?? existing.periodEnd,
-        teachers: live?.teachers ?? existing.teachers,
-        classrooms: live?.classrooms ?? existing.classrooms,
-        classes: live?.classes ?? existing.classes,
+        targetCardId: live.cardId,
+        signature: TimetableService.entrySignature(live),
+        subject: live.subject,
+        days: TimetableService.sanitizeDays(live.days),
+        periodStart: live.periodStart,
+        periodEnd: live.periodEnd,
+        teachers: live.teachers,
+        classrooms: live.classrooms,
+        classes: live.classes,
         note: '',
         hasFieldEdits: false,
         updatedAt: now,
@@ -1373,7 +1479,9 @@ class AppState extends ChangeNotifier {
       await _db.upsertTimetableCustomization(reverted);
       _upsertCustomizationInMemory(reverted);
       await _afterTimetableCustomizationsChanged();
+      return true;
     }
+    return false;
   }
 
   Future<void> addCustomTimetableEntry({
@@ -1385,20 +1493,27 @@ class AppState extends ChangeNotifier {
     required List<String> teachers,
     required String note,
   }) async {
+    final cleaned = _normalizeAndValidateEntryFields(
+      subject: subject,
+      days: days,
+      periodStart: periodStart,
+      periodEnd: periodEnd,
+      classrooms: classrooms,
+      teachers: teachers,
+      note: note,
+    );
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final id = 'custom::${DateTime.now().microsecondsSinceEpoch}';
+    final id = 'custom::${DateTime.now().microsecondsSinceEpoch}::${++_customIdSeq}';
     final item = TimetableCustomization(
       id: id,
       type: TimetableCustomizationType.custom,
-      subject: subject.trim(),
-      days: TimetableService.sanitizeDays(days),
-      periodStart: periodStart.trim(),
-      periodEnd: periodEnd.trim(),
-      teachers:
-          teachers.map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
-      classrooms:
-          classrooms.map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
-      note: note.trim(),
+      subject: cleaned.subject,
+      days: cleaned.days,
+      periodStart: cleaned.periodStart,
+      periodEnd: cleaned.periodEnd,
+      teachers: cleaned.teachers,
+      classrooms: cleaned.classrooms,
+      note: cleaned.note,
       hasFieldEdits: true,
       createdAt: nowMs,
       updatedAt: nowMs,
@@ -1474,6 +1589,7 @@ class AppState extends ChangeNotifier {
     String newGroup, {
     bool resetCustomizations = false,
   }) async {
+    final groupChanged = settings.timetableGroup != newGroup;
     if (resetCustomizations) {
       await _db.clearTimetableCustomizations(keepCustom: false);
       timetableCustomizations = [];
@@ -1486,7 +1602,7 @@ class AppState extends ChangeNotifier {
         timetableGroupAutoDetected: false,
       ),
     );
-    if (resetCustomizations) {
+    if (resetCustomizations && !groupChanged) {
       await _rescheduleClassReminders();
       await UpdateService.refreshHomeWidgets();
       notifyListeners();

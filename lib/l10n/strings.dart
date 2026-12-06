@@ -1461,6 +1461,9 @@ class S {
   String get classDeletedToast => isRu ? 'Занятие удалено' : 'Class removed';
   String get classRevertedToast =>
       isRu ? 'Восстановлен оригинал EduPage' : 'Reverted to EduPage original';
+  String get classRevertUnavailableToast => isRu
+      ? 'Оригинал EduPage недоступен'
+      : 'EduPage original is unavailable';
   String get classRestoredToast => isRu ? 'Пара возвращена' : 'Class restored';
 
   String get pickFromEduPageTitle =>

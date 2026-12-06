@@ -161,9 +161,7 @@ Future<void> showTimetableEntryActionsSheet(
   final s = app.s;
   final cs = Theme.of(context).colorScheme;
   final tt = Theme.of(context).textTheme;
-  final isRemovable = entry.source == ScheduleEntrySource.custom ||
-      entry.source == ScheduleEntrySource.imported ||
-      (entry.customizationId?.startsWith('import::') ?? false);
+  final isRemovable = app.isRemovableTimetableEntry(entry);
   final canRevert = entry.source == ScheduleEntrySource.edited;
 
   final action = await showModalBottomSheet<String>(
@@ -245,9 +243,12 @@ Future<void> showTimetableEntryActionsSheet(
   if (action == 'edit') {
     await showTimetableEntryEditorSheet(context, app, entry: entry);
   } else if (action == 'revert') {
-    await app.revertTimetableEntry(entry);
+    final reverted = await app.revertTimetableEntry(entry);
     if (context.mounted) {
-      showQuickToast(context, s.classRevertedToast);
+      showQuickToast(
+        context,
+        reverted ? s.classRevertedToast : s.classRevertUnavailableToast,
+      );
     }
   } else if (action == 'remove') {
     await app.hideTimetableEntry(entry);
@@ -415,33 +416,39 @@ class _TimetableEntryEditorSheetBodyState
     final teachers = _splitComma(_teachersCtrl.text);
     final note = _noteCtrl.text.trim();
 
-    if (widget.entry != null) {
-      await app.saveEditedTimetableEntry(
-        original: widget.entry!,
-        subject: _subjectCtrl.text,
-        days: cleanDays,
-        periodStart: _startTime,
-        periodEnd: _endTime,
-        classrooms: rooms,
-        teachers: teachers,
-        note: note,
-      );
-      if (!mounted) return;
-      Navigator.pop(context);
-      showQuickToast(context, s.classSavedToast);
-    } else {
-      await app.addCustomTimetableEntry(
-        subject: _subjectCtrl.text,
-        days: cleanDays,
-        periodStart: _startTime,
-        periodEnd: _endTime,
-        classrooms: rooms,
-        teachers: teachers,
-        note: note,
-      );
-      if (!mounted) return;
-      Navigator.pop(context);
-      showQuickToast(context, s.classAddedToast);
+    try {
+      if (widget.entry != null) {
+        await app.saveEditedTimetableEntry(
+          original: widget.entry!,
+          subject: _subjectCtrl.text,
+          days: cleanDays,
+          periodStart: _startTime,
+          periodEnd: _endTime,
+          classrooms: rooms,
+          teachers: teachers,
+          note: note,
+        );
+        if (!mounted) return;
+        Navigator.pop(context);
+        showQuickToast(context, s.classSavedToast);
+      } else {
+        await app.addCustomTimetableEntry(
+          subject: _subjectCtrl.text,
+          days: cleanDays,
+          periodStart: _startTime,
+          periodEnd: _endTime,
+          classrooms: rooms,
+          teachers: teachers,
+          note: note,
+        );
+        if (!mounted) return;
+        Navigator.pop(context);
+        showQuickToast(context, s.classAddedToast);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -499,11 +506,25 @@ class _TimetableEntryEditorSheetBodyState
                           onPressed: _saving
                               ? null
                               : () async {
+                                  setState(() => _saving = true);
                                   AppHaptics.selection();
-                                  await app.revertTimetableEntry(widget.entry!);
-                                  if (!context.mounted) return;
-                                  Navigator.pop(context);
-                                  showQuickToast(context, s.classRevertedToast);
+                                  try {
+                                    final reverted = await app
+                                        .revertTimetableEntry(widget.entry!);
+                                    if (!context.mounted) return;
+                                    if (reverted) {
+                                      Navigator.pop(context);
+                                      showQuickToast(
+                                          context, s.classRevertedToast);
+                                    } else {
+                                      showQuickToast(context,
+                                          s.classRevertUnavailableToast);
+                                    }
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => _saving = false);
+                                    }
+                                  }
                                 },
                           icon: const Icon(Icons.restore_rounded, size: 18),
                           label: Text(s.revertToOfficialBtn),
@@ -811,6 +832,7 @@ class _EduPageClassPickerSheetBodyState
   String? _groupFilter;
   String? _dayFilter;
   final Set<String> _selectedCardIds = {};
+  bool _submitting = false;
 
   Future<void> _pickGroupFilter(S s, List<String> groups) async {
     String q = '';
@@ -1094,17 +1116,27 @@ class _EduPageClassPickerSheetBodyState
                     constraints: const BoxConstraints(minHeight: 48),
                     child: FilledButton(
                       key: const ValueKey('edupage_picker_add_btn'),
-                      onPressed: () async {
-                        final chosen = allEntries
-                            .where((e) => _selectedCardIds.contains(e.cardId))
-                            .toList();
-                        final addedCount =
-                            await app.importTimetableEntries(chosen);
-                        if (!context.mounted) return;
-                        Navigator.pop(context);
-                        showQuickToast(
-                            context, s.classesAddedToast(addedCount));
-                      },
+                      onPressed: _submitting
+                          ? null
+                          : () async {
+                              setState(() => _submitting = true);
+                              try {
+                                final chosen = allEntries
+                                    .where((e) =>
+                                        _selectedCardIds.contains(e.cardId))
+                                    .toList();
+                                final addedCount =
+                                    await app.importTimetableEntries(chosen);
+                                if (!context.mounted) return;
+                                Navigator.pop(context);
+                                showQuickToast(
+                                    context, s.classesAddedToast(addedCount));
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _submitting = false);
+                                }
+                              }
+                            },
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(48, 48),
                         shape: const StadiumBorder(),
@@ -1135,8 +1167,16 @@ Future<void> showHiddenClassesSheet(
   );
 }
 
-class _HiddenClassesSheetBody extends StatelessWidget {
+class _HiddenClassesSheetBody extends StatefulWidget {
   const _HiddenClassesSheetBody();
+
+  @override
+  State<_HiddenClassesSheetBody> createState() =>
+      _HiddenClassesSheetBodyState();
+}
+
+class _HiddenClassesSheetBodyState extends State<_HiddenClassesSheetBody> {
+  bool _restoringAll = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1172,14 +1212,22 @@ class _HiddenClassesSheetBody extends StatelessWidget {
                   if (hidden.isNotEmpty)
                     TextButton(
                       key: const ValueKey('hidden_restore_all_btn'),
-                      onPressed: () async {
-                        AppHaptics.medium();
-                        await app.restoreAllHiddenTimetableEntries();
-                        if (context.mounted) {
-                          Navigator.pop(context);
-                          showQuickToast(context, s.classRestoredToast);
-                        }
-                      },
+                      onPressed: _restoringAll
+                          ? null
+                          : () async {
+                              setState(() => _restoringAll = true);
+                              AppHaptics.medium();
+                              try {
+                                await app.restoreAllHiddenTimetableEntries();
+                                if (!context.mounted) return;
+                                Navigator.pop(context);
+                                showQuickToast(context, s.classRestoredToast);
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _restoringAll = false);
+                                }
+                              }
+                            },
                       child: Text(s.restoreAllBtn),
                     ),
                 ],

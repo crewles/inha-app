@@ -1185,13 +1185,26 @@ class TimetableService {
         matched = bySignature[c.signature];
       }
       if (matched == null) {
-        final normSubj = _normalizeSubject(c.subject);
-        final cDays = sanitizeDays(c.days).toSet();
-        final cClasses =
-            c.classes.map((e) => e.trim().toLowerCase()).where((e) => e.isNotEmpty).toSet();
+        final sigParts = c.signature.split('|');
+        final hasOriginalSig = sigParts.length == 5;
+        final origSubj = hasOriginalSig ? sigParts[0] : c.subject;
+        final origClasses = hasOriginalSig
+            ? sigParts[1].split(',')
+            : c.classes;
+        final origDays = hasOriginalSig
+            ? sigParts[2].split(',')
+            : c.days;
+        final origStart = hasOriginalSig ? sigParts[3].trim() : c.periodStart.trim();
+
+        final normSubj = _normalizeSubject(origSubj);
+        final cDays = sanitizeDays(origDays).toSet();
+        final cClasses = origClasses
+            .map((e) => e.trim().toLowerCase())
+            .where((e) => e.isNotEmpty)
+            .toSet();
         for (final e in freshEntries) {
           if (_normalizeSubject(e.subject) != normSubj) continue;
-          if (e.periodStart.trim() != c.periodStart.trim()) continue;
+          if (e.periodStart.trim() != origStart) continue;
           final eDays = sanitizeDays(e.days).toSet();
           if (cDays.isNotEmpty && !cDays.any(eDays.contains)) continue;
           if (cClasses.isNotEmpty) {

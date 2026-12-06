@@ -175,7 +175,7 @@ object WidgetDbHelper {
                                     start = start,
                                     end = end,
                                     subject = subject,
-                                    teacher = teachers.firstOrNull() ?: "",
+                                    teacher = teachers.joinToString(", "),
                                     room = rooms.joinToString(", "),
                                     classes = classes,
                                     cardId = cardId,
@@ -320,7 +320,8 @@ object WidgetDbHelper {
         val isWeekday = todayIdx in 0..4
         val todayCode = if (isWeekday) dayNames[todayIdx] else ""
         val todayLessons = if (isWeekday) {
-            groupLessons.filter { it.days.contains(todayCode) }.sortedBy { it.start }
+            groupLessons.filter { it.days.contains(todayCode) }
+                .sortedBy { parseMinutes(it.start) ?: Int.MAX_VALUE }
         } else {
             emptyList()
         }
@@ -522,7 +523,8 @@ object WidgetDbHelper {
         val wd = nowCal.get(Calendar.DAY_OF_WEEK)
         if (wd in Calendar.MONDAY..Calendar.FRIDAY) {
             val todayCode = dayNames[wd - Calendar.MONDAY]
-            val todayList = groupLessons.filter { it.days.contains(todayCode) }.sortedBy { it.start }
+            val todayList = groupLessons.filter { it.days.contains(todayCode) }
+                .sortedBy { parseMinutes(it.start) ?: Int.MAX_VALUE }
             for (l in todayList) {
                 val startMins = parseMinutes(l.start) ?: continue
                 if (startMins > nowMinutes) {
@@ -537,7 +539,8 @@ object WidgetDbHelper {
             val d = probe.get(Calendar.DAY_OF_WEEK)
             if (d in Calendar.MONDAY..Calendar.FRIDAY) {
                 val code = dayNames[d - Calendar.MONDAY]
-                val dayList = groupLessons.filter { it.days.contains(code) }.sortedBy { it.start }
+                val dayList = groupLessons.filter { it.days.contains(code) }
+                    .sortedBy { parseMinutes(it.start) ?: Int.MAX_VALUE }
                 if (dayList.isNotEmpty()) {
                     return Triple(dayList.first(), code, null)
                 }

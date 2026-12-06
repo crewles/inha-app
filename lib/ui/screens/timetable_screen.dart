@@ -193,6 +193,13 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final group = app.settings.timetableGroup;
     final effectiveEntries = app.effectiveTimetableEntries;
     final hasScheduleView = group.isNotEmpty || app.hasTimetableCustomizations;
+    if (!hasScheduleView && _isEditMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isEditMode) {
+          setState(() => _isEditMode = false);
+        }
+      });
+    }
     final dayCode = TimetableService.dayNames[_selectedDayIdx];
     final dayEntries = TimetableService.filterByDay(effectiveEntries, dayCode);
     final next = TimetableService.findNextLesson(effectiveEntries);
@@ -943,9 +950,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final roomsText =
         e.classrooms.map(TimetableService.cleanClassroomName).join(', ');
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final isRemovable = e.source == ScheduleEntrySource.custom ||
-        e.source == ScheduleEntrySource.imported ||
-        (e.customizationId?.startsWith('import::') ?? false);
+    final isRemovable = app.isRemovableTimetableEntry(e);
     final hasOverlap = _isEditMode &&
         TimetableService.findOverlappingEntries(
           existing: dayEntries,
@@ -1185,10 +1190,15 @@ class _TimetableScreenState extends State<TimetableScreen> {
                               key: ValueKey('revert_row_btn_${e.cardId}'),
                               onPressed: () async {
                                 AppHaptics.selection();
-                                await app.revertTimetableEntry(e);
+                                final reverted =
+                                    await app.revertTimetableEntry(e);
                                 if (context.mounted) {
                                   showQuickToast(
-                                      context, s.classRevertedToast);
+                                    context,
+                                    reverted
+                                        ? s.classRevertedToast
+                                        : s.classRevertUnavailableToast,
+                                  );
                                 }
                               },
                               style: OutlinedButton.styleFrom(

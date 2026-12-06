@@ -209,30 +209,36 @@ class InMemoryTimetableAppState extends AppState {
   }
 
   @override
-  Future<void> revertTimetableEntry(ScheduleEntry entry) async {
+  Future<bool> revertTimetableEntry(ScheduleEntry entry) async {
     final existing = timetableCustomizations
         .where((c) => c.id == entry.customizationId)
         .firstOrNull;
-    if (existing == null) return;
+    if (existing == null) return false;
     if (existing.type == TimetableCustomizationType.override) {
       timetableCustomizations =
           timetableCustomizations.where((c) => c.id != existing.id).toList();
       notifyListeners();
-      return;
+      return true;
     }
     if (existing.type == TimetableCustomizationType.importEntry) {
       final live = timetableEntries
-          .where((e) => e.cardId == existing.targetCardId)
-          .firstOrNull;
+              .where((e) => e.cardId == existing.targetCardId)
+              .firstOrNull ??
+          timetableEntries
+              .where((e) =>
+                  TimetableService.entrySignature(e) == existing.signature)
+              .firstOrNull;
+      if (live == null) return false;
       final reverted = existing.copyWith(
-        subject: live?.subject ?? existing.subject,
-        days: live != null
-            ? TimetableService.sanitizeDays(live.days)
-            : existing.days,
-        periodStart: live?.periodStart ?? existing.periodStart,
-        periodEnd: live?.periodEnd ?? existing.periodEnd,
-        teachers: live?.teachers ?? existing.teachers,
-        classrooms: live?.classrooms ?? existing.classrooms,
+        targetCardId: live.cardId,
+        signature: TimetableService.entrySignature(live),
+        subject: live.subject,
+        days: TimetableService.sanitizeDays(live.days),
+        periodStart: live.periodStart,
+        periodEnd: live.periodEnd,
+        teachers: live.teachers,
+        classrooms: live.classrooms,
+        classes: live.classes,
         note: '',
         hasFieldEdits: false,
       );
@@ -241,7 +247,9 @@ class InMemoryTimetableAppState extends AppState {
           if (c.id == reverted.id) reverted else c,
       ];
       notifyListeners();
+      return true;
     }
+    return false;
   }
 
   @override
@@ -688,6 +696,153 @@ void main() {
         ),
         isEmpty,
       );
+    });
+
+    test(
+        'rebindCustomizations rebinds edited override and import via original signature when card_id shifts',
+        () {
+      const origBase = ScheduleEntry(
+        cardId: 'old_base',
+        lessonId: 'l1',
+        days: ['Mon', 'Wed'],
+        periodStart: '09:00',
+        periodEnd: '10:20',
+        subject: 'Data Structure',
+        teachers: ['Prof. Kim'],
+        classes: ['SOCIE 22-01'],
+        classrooms: ['B201'],
+      );
+      const origImport = ScheduleEntry(
+        cardId: 'old_imp',
+        lessonId: 'l2',
+        days: ['Tue'],
+        periodStart: '13:30',
+        periodEnd: '14:50',
+        subject: 'Computer Networks',
+        teachers: ['Prof. Lee'],
+        classes: ['SOCIE 22-02'],
+        classrooms: ['B305'],
+      );
+      // Fresh EduPage export shifted card_ids and changed end time / days slightly,
+      // forcing relaxed matching via original signature.
+      const freshBase = ScheduleEntry(
+        cardId: 'new_base',
+        lessonId: 'l1',
+        days: ['Mon'],
+        periodStart: '09:00',
+        periodEnd: '10:25',
+        subject: 'Data Structure',
+        teachers: ['Prof. Kim'],
+        classes: ['SOCIE 22-01'],
+        classrooms: ['B201'],
+      );
+      const freshImport = ScheduleEntry(
+        cardId: 'new_imp',
+        lessonId: 'l2',
+        days: ['Tue', 'Thu'],
+        periodStart: '13:30',
+        periodEnd: '14:55',
+        subject: 'Computer Networks',
+        teachers: ['Prof. Lee'],
+        classes: ['SOCIE 22-02'],
+        classrooms: ['B305'],
+      );
+
+      final editedOverride = TimetableCustomization(
+        id: 'override::old_base',
+        type: TimetableCustomizationType.override,
+        targetCardId: 'old_base',
+        signature: TimetableService.entrySignature(origBase),
+        subject: 'Renamed Algo Lab',
+        days: const ['Fri'],
+        periodStart: '16:30',
+        periodEnd: '17:50',
+        teachers: const ['Prof. Kim'],
+        classrooms: const ['Lab 1'],
+        classes: origBase.classes,
+        hasFieldEdits: true,
+      );
+      final editedImport = TimetableCustomization(
+        id: 'import::old_imp',
+        type: TimetableCustomizationType.importEntry,
+        targetCardId: 'old_imp',
+        signature: TimetableService.entrySignature(origImport),
+        subject: 'Custom Networks Slot',
+        days: const ['Thu'],
+        periodStart: '15:00',
+        periodEnd: '16:20',
+        teachers: const ['Prof. Lee'],
+        classrooms: const ['A101'],
+        classes: origImport.classes,
+        hasFieldEdits: true,
+      );
+
+      final (rebound, changed) = TimetableService.rebindCustomizations(
+        customizations: [editedOverride, editedImport],
+        freshEntries: const [freshBase, freshImport],
+      );
+
+      expect(changed.length, 2);
+      expect(rebound[0].targetCardId, 'new_base');
+      expect(rebound[0].subject, 'Renamed Algo Lab');
+      expect(rebound[0].days, ['Fri']);
+      expect(rebound[1].targetCardId, 'new_imp');
+      expect(rebound[1].subject, 'Custom Networks Slot');
+      expect(rebound[1].days, ['Thu']);
+    });
+
+    test(
+        'revertTimetableEntry returns false and preserves edits when live entry is missing',
+        () async {
+      final app = InMemoryTimetableAppState();
+      final other = app.timetableEntries.last;
+      await app.importTimetableEntries([other]);
+      final imported = app.effectiveTimetableEntries
+          .firstWhere((e) => e.cardId == other.cardId);
+
+      await app.saveEditedTimetableEntry(
+        original: imported,
+        subject: 'Edited Networks',
+        days: const ['Fri'],
+        periodStart: '15:00',
+        periodEnd: '16:20',
+        classrooms: const ['A101'],
+        teachers: const ['Prof. Lee'],
+        note: 'Important',
+      );
+
+      await app.clearCache();
+      final editedEntry = app.effectiveTimetableEntries
+          .firstWhere((e) => e.cardId == other.cardId);
+      final ok = await app.revertTimetableEntry(editedEntry);
+
+      expect(ok, isFalse);
+      final after = app.effectiveTimetableEntries
+          .firstWhere((e) => e.cardId == other.cardId);
+      expect(after.source, ScheduleEntrySource.edited);
+      expect(after.subject, 'Edited Networks');
+      expect(after.note, 'Important');
+    });
+
+    test('effectiveTimetableEntries memoization returns consistent results across mutations',
+        () async {
+      final app = InMemoryTimetableAppState();
+      final first = app.effectiveTimetableEntries;
+      final second = app.effectiveTimetableEntries;
+      expect(identical(first, second), isTrue);
+
+      await app.addCustomTimetableEntry(
+        subject: 'Memoized Lab',
+        days: const ['Fri'],
+        periodStart: '15:00',
+        periodEnd: '16:20',
+        classrooms: const ['C101'],
+        teachers: const ['Dr. B'],
+        note: '',
+      );
+      final third = app.effectiveTimetableEntries;
+      expect(identical(first, third), isFalse);
+      expect(third.any((e) => e.subject == 'Memoized Lab'), isTrue);
     });
 
     test('matchCourse reflects edited room/time when treatEntriesAsStudentSchedule is true',

@@ -926,6 +926,17 @@ class AppDatabase {
     );
   }
 
+  Future<void> deleteTimetableCustomizationsByType(
+    TimetableCustomizationType type,
+  ) async {
+    final db = await database;
+    await db.delete(
+      'timetable_customizations',
+      where: 'type = ?',
+      whereArgs: [type.dbValue],
+    );
+  }
+
   Future<void> clearTimetableCustomizations({bool keepCustom = false}) async {
     final db = await database;
     await db.delete(
