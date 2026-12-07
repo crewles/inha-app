@@ -2049,13 +2049,21 @@ class AppState extends ChangeNotifier {
 
   Future<AiReviewResult?> loadAiReview(String assignmentId) async {
     final cached = aiReviewsByAssignment[assignmentId];
-    if (cached != null) return cached;
+    if (cached != null) {
+      final rehydrated = AiReviewService.rehydrateCachedReview(cached);
+      if (!identical(rehydrated, cached)) {
+        aiReviewsByAssignment[assignmentId] = rehydrated;
+      }
+      return rehydrated;
+    }
     final fromDb = await _db.getAiReview(assignmentId);
     if (fromDb != null) {
-      aiReviewsByAssignment[assignmentId] = fromDb;
+      final rehydrated = AiReviewService.rehydrateCachedReview(fromDb);
+      aiReviewsByAssignment[assignmentId] = rehydrated;
       notifyListeners();
+      return rehydrated;
     }
-    return fromDb;
+    return null;
   }
 
   Future<void> saveAiReview(AiReviewResult review) async {

@@ -559,6 +559,13 @@ class AiReviewService {
     );
   }
 
+  static int reviewMaxTokensFor(AppSettings settings) {
+    return switch (settings.aiProvider) {
+      'openrouter' || 'openai' => 16384,
+      _ => 8192,
+    };
+  }
+
   final Dio _dio;
 
   AiReviewService({Dio? dio})
@@ -566,7 +573,7 @@ class AiReviewService {
             Dio(
               BaseOptions(
                 connectTimeout: const Duration(seconds: 25),
-                receiveTimeout: const Duration(seconds: 90),
+                receiveTimeout: const Duration(seconds: 120),
                 sendTimeout: const Duration(seconds: 60),
                 validateStatus: (status) => status != null && status < 600,
               ),
@@ -605,6 +612,7 @@ Your job is to verify the student's work against the assignment prompt and speci
 Academic integrity rule: DO NOT write or rewrite the complete homework solution for the student; point out what is missing or broken and how they can fix it themselves.
 $modeInstructions
 Write all human-readable text in $outLang.
+Keep summary, checklist notes, issues, and suggestions concise (1-2 short sentences each) so the full JSON fits comfortably.
 Respond ONLY with a valid JSON object matching this exact schema (no markdown fences, no extra text):
 {
   "summary": "2-4 sentence overall readiness summary",
@@ -671,71 +679,68 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
     required AiCheckMode mode,
     required String provider,
     required String model,
+    bool truncated = false,
+    int? createdAt,
   }) {
-    final cleaned = _extractJsonObject(rawText);
-    if (cleaned != null) {
-      try {
-        final decoded = jsonDecode(cleaned);
-        if (decoded is Map) {
-          final map = Map<String, dynamic>.from(decoded);
-          final summary = (map['summary'] ?? '').toString().trim();
-          final rawScore = map['estimated_score'];
-          final estimatedScore =
-              rawScore == null || rawScore.toString().trim().isEmpty
-                  ? null
-                  : rawScore.toString().trim();
+    final ts = createdAt ?? DateTime.now().millisecondsSinceEpoch;
+    final decoded = _decodeReviewJson(rawText);
+    if (decoded != null) {
+      final map = decoded.map;
+      final summary = (map['summary'] ?? '').toString().trim();
+      final rawScore = map['estimated_score'];
+      final estimatedScore =
+          rawScore == null || rawScore.toString().trim().isEmpty
+              ? null
+              : rawScore.toString().trim();
 
-          final checklist = <AiRequirementItem>[];
-          final rawChecklist = map['checklist'];
-          if (rawChecklist is List) {
-            for (final item in rawChecklist) {
-              if (item is Map) {
-                final parsed = AiRequirementItem.fromJson(
-                    Map<String, dynamic>.from(item));
-                if (parsed.requirement.isNotEmpty) {
-                  checklist.add(parsed);
-                }
-              }
+      final checklist = <AiRequirementItem>[];
+      final rawChecklist = map['checklist'];
+      if (rawChecklist is List) {
+        for (final item in rawChecklist) {
+          if (item is Map) {
+            final parsed =
+                AiRequirementItem.fromJson(Map<String, dynamic>.from(item));
+            if (parsed.requirement.isNotEmpty) {
+              checklist.add(parsed);
             }
-          }
-
-          final issues = <String>[];
-          final rawIssues = map['issues'];
-          if (rawIssues is List) {
-            for (final item in rawIssues) {
-              final text = item.toString().trim();
-              if (text.isNotEmpty) issues.add(text);
-            }
-          }
-
-          final suggestions = <String>[];
-          final rawSuggestions = map['suggestions'];
-          if (rawSuggestions is List) {
-            for (final item in rawSuggestions) {
-              final text = item.toString().trim();
-              if (text.isNotEmpty) suggestions.add(text);
-            }
-          }
-
-          final result = AiReviewResult(
-            assignmentId: assignmentId,
-            mode: mode,
-            provider: provider,
-            model: model,
-            summary: summary,
-            estimatedScore: estimatedScore,
-            checklist: checklist,
-            issues: issues,
-            suggestions: suggestions,
-            rawMarkdown: rawText.trim(),
-            createdAt: DateTime.now().millisecondsSinceEpoch,
-          );
-          if (result.hasStructuredContent) {
-            return result;
           }
         }
-      } catch (_) {
-        // Fall through to raw markdown fallback.
+      }
+
+      final issues = <String>[];
+      final rawIssues = map['issues'];
+      if (rawIssues is List) {
+        for (final item in rawIssues) {
+          final text = item.toString().trim();
+          if (text.isNotEmpty) issues.add(text);
+        }
+      }
+
+      final suggestions = <String>[];
+      final rawSuggestions = map['suggestions'];
+      if (rawSuggestions is List) {
+        for (final item in rawSuggestions) {
+          final text = item.toString().trim();
+          if (text.isNotEmpty) suggestions.add(text);
+        }
+      }
+
+      final result = AiReviewResult(
+        assignmentId: assignmentId,
+        mode: mode,
+        provider: provider,
+        model: model,
+        summary: summary,
+        estimatedScore: estimatedScore,
+        checklist: checklist,
+        issues: issues,
+        suggestions: suggestions,
+        rawMarkdown: rawText.trim(),
+        isTruncated: truncated || decoded.repaired,
+        createdAt: ts,
+      );
+      if (result.hasStructuredContent) {
+        return result;
       }
     }
 
@@ -745,11 +750,39 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
       provider: provider,
       model: model,
       rawMarkdown: rawText.trim(),
-      createdAt: DateTime.now().millisecondsSinceEpoch,
+      isTruncated: truncated,
+      createdAt: ts,
     );
   }
 
-  static String? _extractJsonObject(String input) {
+  static AiReviewResult rehydrateCachedReview(AiReviewResult cached) {
+    final raw = cached.rawMarkdown.trim();
+    if (!cached.hasStructuredContent && raw.isNotEmpty) {
+      final reparsed = parseReviewResponse(
+        raw,
+        assignmentId: cached.assignmentId,
+        mode: cached.mode,
+        provider: cached.provider,
+        model: cached.model,
+        truncated: cached.isTruncated,
+        createdAt: cached.createdAt,
+      );
+      if (reparsed.hasStructuredContent) {
+        return reparsed;
+      }
+    } else if (cached.hasStructuredContent &&
+        !cached.isTruncated &&
+        raw.isNotEmpty) {
+      if (_decodeReviewJson(raw)?.repaired == true) {
+        return cached.copyWith(isTruncated: true);
+      }
+    }
+    return cached;
+  }
+
+  static ({Map<String, dynamic> map, bool repaired})? _decodeReviewJson(
+    String input,
+  ) {
     var text = input.trim();
     if (text.isEmpty) return null;
 
@@ -758,25 +791,190 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
             .firstMatch(text);
     if (fenceMatch != null) {
       text = fenceMatch.group(1)!.trim();
+    } else if (text.startsWith('```')) {
+      text = text.replaceFirst(RegExp(r'^```[a-zA-Z0-9_-]*\s*\n?'), '').trim();
     }
 
     final start = text.indexOf('{');
-    final end = text.lastIndexOf('}');
-    if (start == -1 || end <= start) return null;
-    return text.substring(start, end + 1);
+    if (start == -1) return null;
+
+    final end = _findBalancedObjectEnd(text, start);
+    if (end > start) {
+      try {
+        final decoded = jsonDecode(text.substring(start, end + 1));
+        if (decoded is Map) {
+          return (map: Map<String, dynamic>.from(decoded), repaired: false);
+        }
+      } catch (_) {
+        // Fall through to truncated recovery.
+      }
+    }
+
+    final repaired = _repairTruncatedJson(text.substring(start));
+    if (repaired != null) {
+      return (map: repaired, repaired: true);
+    }
+    return null;
+  }
+
+  static int _findBalancedObjectEnd(String text, int start) {
+    var inString = false;
+    var escaped = false;
+    var depth = 0;
+
+    for (var i = start; i < text.length; i++) {
+      final ch = text[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch == r'\') {
+          escaped = true;
+        } else if (ch == '"') {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (ch == '"') {
+        inString = true;
+      } else if (ch == '{') {
+        depth++;
+      } else if (ch == '}') {
+        depth--;
+        if (depth == 0) {
+          return i;
+        }
+      }
+    }
+    return -1;
+  }
+
+  static Map<String, dynamic>? _repairTruncatedJson(String fragment) {
+    final direct = _tryCloseJsonSlice(fragment);
+    if (direct != null) return direct;
+
+    final cutpoints = <int>[];
+    var inString = false;
+    var escaped = false;
+
+    for (var i = 0; i < fragment.length; i++) {
+      final ch = fragment[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch == r'\') {
+          escaped = true;
+        } else if (ch == '"') {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (ch == '"') {
+        inString = true;
+      } else if (ch == ',') {
+        cutpoints.add(i);
+      } else if (ch == '{' || ch == '[') {
+        cutpoints.add(i + 1);
+      }
+    }
+
+    var attempts = 0;
+    for (var idx = cutpoints.length - 1; idx >= 0 && attempts < 24; idx--) {
+      final cut = cutpoints[idx];
+      if (cut <= 0 || cut >= fragment.length) continue;
+      attempts++;
+      final repaired = _tryCloseJsonSlice(fragment.substring(0, cut));
+      if (repaired != null) return repaired;
+    }
+    return null;
+  }
+
+  static Map<String, dynamic>? _tryCloseJsonSlice(String slice) {
+    var inString = false;
+    var escaped = false;
+    final stack = <String>[];
+
+    for (var i = 0; i < slice.length; i++) {
+      final ch = slice[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch == r'\') {
+          escaped = true;
+        } else if (ch == '"') {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (ch == '"') {
+        inString = true;
+      } else if (ch == '{' || ch == '[') {
+        stack.add(ch);
+      } else if (ch == '}' && stack.isNotEmpty && stack.last == '{') {
+        stack.removeLast();
+      } else if (ch == ']' && stack.isNotEmpty && stack.last == '[') {
+        stack.removeLast();
+      }
+    }
+
+    var buf = slice;
+    if (inString) {
+      if (escaped && buf.isNotEmpty) {
+        buf = buf.substring(0, buf.length - 1);
+      }
+      final unicodeEscapeMatch =
+          RegExp(r'\\u[0-9a-fA-F]{0,3}$').firstMatch(buf);
+      if (unicodeEscapeMatch != null) {
+        var backslashes = 0;
+        for (var j = unicodeEscapeMatch.start - 1; j >= 0; j--) {
+          if (buf[j] == r'\') {
+            backslashes++;
+          } else {
+            break;
+          }
+        }
+        if (backslashes.isEven) {
+          buf = buf.substring(0, unicodeEscapeMatch.start);
+        }
+      }
+      buf = '$buf"';
+    }
+
+    buf = buf.trimRight();
+    if (buf.endsWith(',')) {
+      buf = buf.substring(0, buf.length - 1).trimRight();
+    }
+
+    if (stack.isNotEmpty) {
+      final closing = StringBuffer();
+      for (var i = stack.length - 1; i >= 0; i--) {
+        closing.write(stack[i] == '{' ? '}' : ']');
+      }
+      buf = '$buf$closing';
+    }
+
+    try {
+      final decoded = jsonDecode(buf);
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<String> testConnection(AppSettings settings) async {
     _validateSettings(settings);
-    final text = await _sendCompletion(
+    final res = await _sendCompletion(
       settings: settings,
       systemPrompt: 'You are a connectivity probe.',
       userPrompt: 'Reply with OK.',
       attachments: const [],
-      maxTokens: 256,
+      maxTokens: 1024,
       expectJson: false,
     );
-    return text.trim().isEmpty ? 'OK' : text.trim();
+    return res.text.trim().isEmpty ? 'OK' : res.text.trim();
   }
 
   Future<AiReviewResult> reviewHomework({
@@ -796,21 +994,22 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
       pastedSolution: pastedSolution,
     );
 
-    final raw = await _sendCompletion(
+    final res = await _sendCompletion(
       settings: settings,
       systemPrompt: prompts.systemPrompt,
       userPrompt: prompts.userPrompt,
       attachments: included,
-      maxTokens: 8192,
+      maxTokens: reviewMaxTokensFor(settings),
       expectJson: true,
     );
 
     return parseReviewResponse(
-      raw,
+      res.text,
       assignmentId: assignment.id,
       mode: mode,
       provider: settings.aiProvider,
       model: settings.aiModel.trim(),
+      truncated: res.truncated,
     );
   }
 
@@ -840,7 +1039,7 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
     }
   }
 
-  Future<String> _sendCompletion({
+  Future<({String text, bool truncated})> _sendCompletion({
     required AppSettings settings,
     required String systemPrompt,
     required String userPrompt,
@@ -868,7 +1067,7 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
     );
   }
 
-  Future<String> _sendGemini({
+  Future<({String text, bool truncated})> _sendGemini({
     required AppSettings settings,
     required String systemPrompt,
     required String userPrompt,
@@ -925,9 +1124,13 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
       _throwIfErrorResponse(res);
       final data = _decodeJsonMap(res.data);
       final candidates = data['candidates'];
+      var truncated = false;
       if (candidates is List && candidates.isNotEmpty) {
         final first = candidates.first;
         if (first is Map) {
+          final finishReason =
+              (first['finishReason'] ?? '').toString().toUpperCase();
+          truncated = finishReason == 'MAX_TOKENS';
           final content = first['content'];
           if (content is Map && content['parts'] is List) {
             final textParts = (content['parts'] as List)
@@ -936,10 +1139,16 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
                 .where((t) => t.isNotEmpty)
                 .join('\n');
             if (textParts.trim().isNotEmpty) {
-              return textParts;
+              return (text: textParts, truncated: truncated);
             }
           }
         }
+      }
+      if (truncated) {
+        throw const AiServiceException(
+          'The AI model hit its output token limit before producing a response. Try again or choose another model.',
+          code: 'truncated_empty',
+        );
       }
       throw const AiServiceException(
         'The AI model returned an empty response.',
@@ -950,13 +1159,14 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
     }
   }
 
-  Future<String> _sendOpenAiCompatible({
+  Future<({String text, bool truncated})> _sendOpenAiCompatible({
     required AppSettings settings,
     required String systemPrompt,
     required String userPrompt,
     required List<AiAttachment> attachments,
     required int maxTokens,
     bool expectJson = false,
+    bool allowTokenFallback = true,
   }) async {
     final baseUrl = resolveBaseUrl(settings);
     final url = baseUrl.endsWith('/chat/completions')
@@ -999,7 +1209,6 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
                   },
               ];
 
-    final clampedTokens = maxTokens > 4096 ? 4096 : maxTokens;
     final body = {
       'model': settings.aiModel.trim(),
       'messages': [
@@ -1007,7 +1216,7 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
         {'role': 'user', 'content': userContent},
       ],
       'temperature': 0.2,
-      'max_tokens': clampedTokens,
+      'max_tokens': maxTokens,
     };
 
     try {
@@ -1021,17 +1230,34 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
           },
         ),
       );
+      if (allowTokenFallback &&
+          maxTokens > 4096 &&
+          _shouldFallbackMaxTokens(res.statusCode, res.data)) {
+        return _sendOpenAiCompatible(
+          settings: settings,
+          systemPrompt: systemPrompt,
+          userPrompt: userPrompt,
+          attachments: attachments,
+          maxTokens: 4096,
+          expectJson: expectJson,
+          allowTokenFallback: false,
+        );
+      }
       _throwIfErrorResponse(res);
       final data = _decodeJsonMap(res.data);
       final choices = data['choices'];
+      var truncated = false;
       if (choices is List && choices.isNotEmpty) {
         final first = choices.first;
         if (first is Map) {
+          final finishReason =
+              (first['finish_reason'] ?? '').toString().toLowerCase();
+          truncated = finishReason == 'length';
           final message = first['message'];
           if (message is Map) {
             final content = message['content'];
             if (content is String && content.trim().isNotEmpty) {
-              return content;
+              return (text: content, truncated: truncated);
             }
             if (content is List) {
               final text = content
@@ -1039,18 +1265,47 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
                   .map((p) => (p['text'] ?? '').toString())
                   .where((t) => t.isNotEmpty)
                   .join('\n');
-              if (text.trim().isNotEmpty) return text;
+              if (text.trim().isNotEmpty) {
+                return (text: text, truncated: truncated);
+              }
             }
           }
         }
+      }
+      if (truncated) {
+        throw const AiServiceException(
+          'The AI model ran out of output tokens while reasoning before finishing the answer. Try again or choose another model.',
+          code: 'truncated_empty',
+        );
       }
       throw const AiServiceException(
         'The AI model returned an empty response.',
         code: 'empty_response',
       );
     } on DioException catch (e) {
+      if (allowTokenFallback &&
+          maxTokens > 4096 &&
+          e.response != null &&
+          _shouldFallbackMaxTokens(e.response!.statusCode, e.response!.data)) {
+        return _sendOpenAiCompatible(
+          settings: settings,
+          systemPrompt: systemPrompt,
+          userPrompt: userPrompt,
+          attachments: attachments,
+          maxTokens: 4096,
+          expectJson: expectJson,
+          allowTokenFallback: false,
+        );
+      }
       throw _mapDioException(e);
     }
+  }
+
+  bool _shouldFallbackMaxTokens(int? statusCode, dynamic rawData) {
+    if (statusCode != 400 && statusCode != 422) return false;
+    final providerMsg = _extractProviderMessage(rawData);
+    return providerMsg != null &&
+        providerMsg.toLowerCase().contains('max_tokens');
   }
 
   Map<String, dynamic> _decodeJsonMap(dynamic raw) {
@@ -1066,21 +1321,25 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
     );
   }
 
+  String? _extractProviderMessage(dynamic raw) {
+    try {
+      final map = _decodeJsonMap(raw);
+      final err = map['error'];
+      if (err is Map && err['message'] != null) {
+        return err['message'].toString().trim();
+      }
+      if (map['message'] != null) {
+        return map['message'].toString().trim();
+      }
+    } catch (_) {}
+    return null;
+  }
+
   void _throwIfErrorResponse(Response<dynamic> res) {
     final code = res.statusCode ?? 0;
     if (code < 400) return;
 
-    String? providerMsg;
-    try {
-      final map = _decodeJsonMap(res.data);
-      final err = map['error'];
-      if (err is Map && err['message'] != null) {
-        providerMsg = err['message'].toString().trim();
-      } else if (map['message'] != null) {
-        providerMsg = map['message'].toString().trim();
-      }
-    } catch (_) {}
-
+    final providerMsg = _extractProviderMessage(res.data);
     throw _buildStatusException(code, providerMsg);
   }
 

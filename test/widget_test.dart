@@ -2168,6 +2168,275 @@ Here is your review:
     expect(openaiRes.issues, ['Missing test']);
   });
 
+  test('AiReviewService.parseReviewResponse recovers truncated JSON and edge cases',
+      () {
+    const truncatedGlm = '''
+{
+  "summary": "Сервер функционально готов: многопоточная архитектура на Runnable.",
+  "estimated_score": "9/10",
+  "checklist": [
+    {"requirement": "Прослушивание порта", "status": "met", "note": "Порт 5000"},
+    {"requirement": "Компиляция без изменений", "status": "partial", "note": "Объявление package U2510049 требует, чтобы файл лежал в папке с тем же имен''';
+
+    final glmParsed = AiReviewService.parseReviewResponse(
+      truncatedGlm,
+      assignmentId: '101::13',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'z-ai/glm-5.3',
+    );
+    expect(glmParsed.hasStructuredContent, isTrue);
+    expect(glmParsed.isTruncated, isTrue);
+    expect(
+      glmParsed.summary,
+      'Сервер функционально готов: многопоточная архитектура на Runnable.',
+    );
+    expect(glmParsed.estimatedScore, '9/10');
+    expect(glmParsed.checklist.length, 2);
+    expect(glmParsed.checklist.first.status, 'met');
+    expect(glmParsed.checklist.last.status, 'partial');
+    expect(glmParsed.checklist.last.note, contains('Объявление package U2510049'));
+
+    const afterComma = '{"summary": "Good", "checklist": [{"requirement": "R1", "status": "met"},';
+    final commaParsed = AiReviewService.parseReviewResponse(
+      afterComma,
+      assignmentId: '1',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'm',
+    );
+    expect(commaParsed.hasStructuredContent, isTrue);
+    expect(commaParsed.isTruncated, isTrue);
+    expect(commaParsed.checklist.length, 1);
+
+    const afterColon = '{"summary": "Good", "issues":';
+    final colonParsed = AiReviewService.parseReviewResponse(
+      afterColon,
+      assignmentId: '1',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'm',
+    );
+    expect(colonParsed.hasStructuredContent, isTrue);
+    expect(colonParsed.isTruncated, isTrue);
+    expect(colonParsed.summary, 'Good');
+
+    const midKey = '{"summary": "Good", "iss';
+    final midKeyParsed = AiReviewService.parseReviewResponse(
+      midKey,
+      assignmentId: '1',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'm',
+    );
+    expect(midKeyParsed.hasStructuredContent, isTrue);
+    expect(midKeyParsed.summary, 'Good');
+
+    const midLiteral = '{"summary": "Good", "estimated_score": nul';
+    final midLiteralParsed = AiReviewService.parseReviewResponse(
+      midLiteral,
+      assignmentId: '1',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'm',
+    );
+    expect(midLiteralParsed.hasStructuredContent, isTrue);
+    expect(midLiteralParsed.summary, 'Good');
+
+    const trailingEscape = '{"summary": "Path C:\\\\u04';
+    final trailingEscapeParsed = AiReviewService.parseReviewResponse(
+      trailingEscape,
+      assignmentId: '1',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'm',
+    );
+    expect(trailingEscapeParsed.hasStructuredContent, isTrue);
+    expect(trailingEscapeParsed.summary, r'Path C:\u04');
+
+    const incompleteUnicode = r'{"summary": "Text \u04';
+    final incompleteUnicodeParsed = AiReviewService.parseReviewResponse(
+      incompleteUnicode,
+      assignmentId: '1',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'm',
+    );
+    expect(incompleteUnicodeParsed.hasStructuredContent, isTrue);
+    expect(incompleteUnicodeParsed.summary, 'Text');
+
+    const unclosedFence = '```json\n{"summary": "Inside unclosed fence"';
+    final unclosedFenceParsed = AiReviewService.parseReviewResponse(
+      unclosedFence,
+      assignmentId: '1',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'm',
+    );
+    expect(unclosedFenceParsed.hasStructuredContent, isTrue);
+    expect(unclosedFenceParsed.isTruncated, isTrue);
+    expect(unclosedFenceParsed.summary, 'Inside unclosed fence');
+
+    const trailingBraces = '{"summary": "Complete JSON", "estimated_score": "10/10"} Extra {braces} here';
+    final trailingBracesParsed = AiReviewService.parseReviewResponse(
+      trailingBraces,
+      assignmentId: '1',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'm',
+    );
+    expect(trailingBracesParsed.hasStructuredContent, isTrue);
+    expect(trailingBracesParsed.isTruncated, isFalse);
+    expect(trailingBracesParsed.summary, 'Complete JSON');
+    expect(trailingBracesParsed.estimatedScore, '10/10');
+  });
+
+  test('AiReviewService OpenRouter sends 16384 tokens, handles length finish_reason, fallback, and rehydration',
+      () async {
+    final sentTokens = <int>[];
+    final dioLength = Dio()
+      ..httpClientAdapter = _FakeHttpAdapter((options) async {
+        sentTokens.add((options.data as Map)['max_tokens'] as int);
+        return ResponseBody.fromString(
+          jsonEncode({
+            'choices': [
+              {
+                'finish_reason': 'length',
+                'message': {
+                  'content': '{"summary": "Partial summary", "checklist": [{"requirement": "R1", "status": "met"}]',
+                },
+              }
+            ],
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      });
+
+    final service = AiReviewService(dio: dioLength);
+    final assignment = FakeAppState().allAssignments.first;
+    final res = await service.reviewHomework(
+      settings: const AppSettings(
+        language: 'ru',
+        aiProvider: 'openrouter',
+        aiApiKey: 'sk-or-test-key',
+        aiModel: 'z-ai/glm-5.3',
+      ),
+      assignment: assignment,
+      mode: AiCheckMode.requirements,
+      attachments: const [],
+    );
+    expect(sentTokens, [16384]);
+    expect(res.isTruncated, isTrue);
+    expect(res.summary, 'Partial summary');
+    expect(res.checklist.length, 1);
+
+    final fallbackTokens = <int>[];
+    final dioFallback = Dio()
+      ..httpClientAdapter = _FakeHttpAdapter((options) async {
+        final mt = (options.data as Map)['max_tokens'] as int;
+        fallbackTokens.add(mt);
+        if (mt > 4096) {
+          return ResponseBody.fromString(
+            jsonEncode({
+              'error': {'message': 'max_tokens exceeds model limit of 4096'}
+            }),
+            400,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        }
+        return ResponseBody.fromString(
+          jsonEncode({
+            'choices': [
+              {
+                'finish_reason': 'stop',
+                'message': {
+                  'content': jsonEncode({'summary': 'Fallback succeeded'}),
+                },
+              }
+            ],
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      });
+
+    final fallbackRes = await AiReviewService(dio: dioFallback).reviewHomework(
+      settings: const AppSettings(
+        language: 'en',
+        aiProvider: 'openrouter',
+        aiApiKey: 'sk-or-test-key',
+        aiModel: 'some/capped-model',
+      ),
+      assignment: assignment,
+      mode: AiCheckMode.requirements,
+      attachments: const [],
+    );
+    expect(fallbackTokens, [16384, 4096]);
+    expect(fallbackRes.summary, 'Fallback succeeded');
+    expect(fallbackRes.isTruncated, isFalse);
+
+    final dioTruncatedEmpty = Dio()
+      ..httpClientAdapter = _FakeHttpAdapter((options) async {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'choices': [
+              {
+                'finish_reason': 'length',
+                'message': {'content': ''},
+              }
+            ],
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        );
+      });
+
+    await expectLater(
+      AiReviewService(dio: dioTruncatedEmpty).reviewHomework(
+        settings: const AppSettings(
+          language: 'en',
+          aiProvider: 'openrouter',
+          aiApiKey: 'sk-or-test-key',
+          aiModel: 'z-ai/glm-5.3',
+        ),
+        assignment: assignment,
+        mode: AiCheckMode.requirements,
+        attachments: const [],
+      ),
+      throwsA(
+        isA<AiServiceException>().having(
+          (e) => e.code,
+          'code',
+          'truncated_empty',
+        ),
+      ),
+    );
+
+    const legacyCached = AiReviewResult(
+      assignmentId: '101::13',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'z-ai/glm-5.3',
+      rawMarkdown: '{"summary": "Legacy cached", "estimated_score": "9/10", "checklist": [{"requirement": "Port 5000", "status": "met"}',
+      createdAt: 1700000123,
+    );
+    final rehydrated = AiReviewService.rehydrateCachedReview(legacyCached);
+    expect(rehydrated.hasStructuredContent, isTrue);
+    expect(rehydrated.isTruncated, isTrue);
+    expect(rehydrated.summary, 'Legacy cached');
+    expect(rehydrated.estimatedScore, '9/10');
+    expect(rehydrated.createdAt, 1700000123);
+  });
+
   testWidgets('SettingsScreen renders AI BYOK tile and opens AiConfigSheet',
       (tester) async {
     final app = FakeAppState();
@@ -2234,6 +2503,64 @@ Here is your review:
       find.byKey(const ValueKey('ai_review_open_config_btn')),
       findsOneWidget,
     );
+  });
+
+  testWidgets(
+      'AiReviewSheet rehydrates cached truncated JSON and shows truncation banner',
+      (tester) async {
+    final app = FakeAppState();
+    app.settings = app.settings.copyWith(
+      aiProvider: 'openrouter',
+      aiApiKey: 'sk-or-test-key',
+      aiModel: 'z-ai/glm-5.3',
+    );
+    final assignment = app.allAssignments.first;
+    app.aiReviewsByAssignment[assignment.id] = const AiReviewResult(
+      assignmentId: '101::1',
+      mode: AiCheckMode.requirements,
+      provider: 'openrouter',
+      model: 'z-ai/glm-5.3',
+      rawMarkdown:
+          '{"summary": "Rehydrated summary", "estimated_score": "9/10", "checklist": [{"requirement": "Port 5000", "status": "met", "note": "Cut off',
+      createdAt: 1700000000,
+    );
+
+    await tester.pumpWidget(
+      _wrap(app, AssignmentDetailScreen(assignment: assignment)),
+    );
+    await tester.pumpAndSettle();
+
+    final checkBtn = find.byKey(const ValueKey('ad_ai_check_btn'));
+    await tester.scrollUntilVisible(
+      checkBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(checkBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(checkBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('ai_review_sheet')), findsOneWidget);
+    final sheetScrollable = find.descendant(
+      of: find.byKey(const ValueKey('ai_review_sheet')),
+      matching: find.byType(Scrollable),
+    );
+    final banner = find.byKey(const ValueKey('ai_review_truncated_banner'));
+    await tester.scrollUntilVisible(
+      banner,
+      200,
+      scrollable: sheetScrollable.first,
+    );
+    expect(banner, findsOneWidget);
+    expect(find.text('Rehydrated summary'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Port 5000'),
+      200,
+      scrollable: sheetScrollable.first,
+    );
+    expect(find.text('Port 5000'), findsOneWidget);
+    expect(find.textContaining('"summary"'), findsNothing);
   });
 
   test('AiAttachment.fromFile extracts text from docx and zip archives',

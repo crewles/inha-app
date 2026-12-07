@@ -1379,6 +1379,7 @@ class AiReviewResult {
   final List<String> issues;
   final List<String> suggestions;
   final String rawMarkdown;
+  final bool isTruncated;
   final int createdAt;
 
   const AiReviewResult({
@@ -1392,8 +1393,24 @@ class AiReviewResult {
     this.issues = const [],
     this.suggestions = const [],
     this.rawMarkdown = '',
+    this.isTruncated = false,
     this.createdAt = 0,
   });
+
+  AiReviewResult copyWith({bool? isTruncated}) => AiReviewResult(
+        assignmentId: assignmentId,
+        mode: mode,
+        provider: provider,
+        model: model,
+        summary: summary,
+        estimatedScore: estimatedScore,
+        checklist: checklist,
+        issues: issues,
+        suggestions: suggestions,
+        rawMarkdown: rawMarkdown,
+        isTruncated: isTruncated ?? this.isTruncated,
+        createdAt: createdAt,
+      );
 
   bool get hasStructuredContent =>
       summary.isNotEmpty ||
@@ -1492,6 +1509,11 @@ class AiReviewResult {
     }
     if (!hasStructuredContent && rawMarkdown.trim().isNotEmpty) {
       buf.writeln('\n${rawMarkdown.trim()}');
+    }
+    if (isTruncated) {
+      buf.writeln(
+        '\nNote: Response was truncated by the model token limit; some items may be incomplete.',
+      );
     }
     return buf.toString().trim();
   }

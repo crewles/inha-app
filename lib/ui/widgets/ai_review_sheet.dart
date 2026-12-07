@@ -91,9 +91,10 @@ class _AiReviewSheetState extends State<_AiReviewSheet> {
       if (!mounted) return;
       final cached = await app.loadAiReview(widget.assignment.id);
       if (mounted && cached != null && _result == null) {
+        final rehydrated = AiReviewService.rehydrateCachedReview(cached);
         setState(() {
-          _result = cached;
-          _mode = cached.mode;
+          _result = rehydrated;
+          _mode = rehydrated.mode;
           _showingCached = true;
         });
       }
@@ -821,6 +822,37 @@ class _AiReviewSheetState extends State<_AiReviewSheet> {
           ),
         ),
         const SizedBox(height: 12),
+        if (result.isTruncated) ...[
+          Container(
+            key: const ValueKey('ai_review_truncated_banner'),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: cs.tertiaryContainer,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 18,
+                  color: cs.onTertiaryContainer,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.aiTruncatedNotice,
+                    style: tt.bodySmall?.copyWith(
+                      color: cs.onTertiaryContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (!result.hasStructuredContent)
           ExpressiveCard(
             borderRadius: 20,

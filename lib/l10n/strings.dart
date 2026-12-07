@@ -1262,6 +1262,9 @@ class S {
   String get aiCachedNotice => isRu
       ? 'Сохранённый результат прошлой проверки'
       : 'Saved result from your previous check';
+  String get aiTruncatedNotice => isRu
+      ? 'Ответ модели был обрезан по лимиту токенов — часть пунктов может отсутствовать. Нажмите «Проверить снова» или выберите другую модель.'
+      : 'Model response was truncated by its token limit — some items may be incomplete. Tap Check Again or try another model.';
 
   // Document Scanner (Google ML Kit)
   String get docScannerTitle =>
