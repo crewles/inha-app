@@ -823,6 +823,11 @@ class S {
       : 'Upcoming pending tasks (excludes hidden)';
   String get widgetPreviewLight => isRu ? 'Светлая' : 'Light Theme';
   String get widgetPreviewDark => isRu ? 'Тёмная' : 'Dark Theme';
+  String get widgetPreviewToggleLabel =>
+      isRu ? 'Предпросмотр темы' : 'Theme preview';
+  String get widgetSystemThemeNotice => isRu
+      ? 'Виджеты на рабочем столе следуют системной теме Android'
+      : 'Home screen widgets follow your Android system theme';
   String get widgetNextLectureOverline =>
       isRu ? 'СЛЕДУЮЩАЯ ПАРА' : 'NEXT LECTURE';
   String get widgetTimetableOverline =>
@@ -1274,10 +1279,6 @@ class S {
   String get docScannerEmptySub => isRu
       ? 'Сфотографируйте листы работы или конспекта — Google ML Kit автоматически выровняет края, применит фильтры и соберёт PDF офлайн.'
       : 'Capture homework pages or notes — Google ML Kit will auto-crop, enhance, and build a PDF offline.';
-  String get docScannerModeLabel => isRu ? 'Режим ML Kit' : 'ML Kit Mode';
-  String get docScannerModeFull => isRu ? 'Полный' : 'Full';
-  String get docScannerModeFilter => isRu ? 'Фильтры' : 'Filters';
-  String get docScannerModeBase => isRu ? 'Базовый' : 'Base';
   String get docScannerSavedToast =>
       isRu ? 'PDF сохранён' : 'PDF saved';
   String docScannerSavedPagesToast(int pages) => isRu

@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 
@@ -35,7 +34,6 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
   List<ScannedDocument> _scans = const [];
   bool _loading = true;
   bool _scanning = false;
-  ScannerMode _mode = ScannerMode.full;
 
   @override
   void initState() {
@@ -68,7 +66,6 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
     setState(() => _scanning = true);
     try {
       final doc = await _service.scanDocument(
-        mode: _mode,
         allowGalleryImport: true,
         suggestedName: widget.suggestedName,
       );
@@ -489,56 +486,6 @@ class _DocumentScannerScreenState extends State<DocumentScannerScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
           children: [
-            // Mode selector card
-            ExpressiveCard(
-              borderRadius: 22,
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.tune_rounded,
-                        size: 18,
-                        color: cs.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        s.docScannerModeLabel,
-                        style: tt.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  ExpressiveSegmentedControl<ScannerMode>(
-                    selected: _mode,
-                    onChanged: (next) {
-                      AppHaptics.selection();
-                      setState(() => _mode = next);
-                    },
-                    segments: [
-                      ExpressiveSegment(
-                        value: ScannerMode.full,
-                        label: s.docScannerModeFull,
-                      ),
-                      ExpressiveSegment(
-                        value: ScannerMode.filter,
-                        label: s.docScannerModeFilter,
-                      ),
-                      ExpressiveSegment(
-                        value: ScannerMode.base,
-                        label: s.docScannerModeBase,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
             if (_loading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 48),

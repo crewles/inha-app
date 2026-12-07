@@ -1248,6 +1248,45 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets(
+      'WidgetGalleryScreen preview defaults to system brightness and shows notice',
+      (tester) async {
+    final app = FakeAppState();
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpWidget(
+      _wrap(app, const WidgetGalleryScreen(key: ValueKey('dark_sys')),
+          dark: false),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('widget_system_theme_notice')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Home screen widgets follow your Android system theme'),
+      findsOneWidget,
+    );
+    final darkSysToggle = tester.widget<ExpressiveSegmentedControl<bool>>(
+      find.byKey(const ValueKey('widget_theme_toggle')),
+    );
+    expect(darkSysToggle.selected, isTrue);
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpWidget(
+      _wrap(app, const WidgetGalleryScreen(key: ValueKey('light_sys')),
+          dark: true),
+    );
+    await tester.pumpAndSettle();
+
+    final lightSysToggle = tester.widget<ExpressiveSegmentedControl<bool>>(
+      find.byKey(const ValueKey('widget_theme_toggle')),
+    );
+    expect(lightSysToggle.selected, isFalse);
+  });
+
   test('Assignment isDraft and isSubmitted classify drafts vs submitted', () {
     const draftEn = Assignment(
       id: '1::D1',
