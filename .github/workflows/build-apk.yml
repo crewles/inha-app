@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+      - '!v*-patch.*'
   workflow_dispatch:
     inputs:
       publish_release:
