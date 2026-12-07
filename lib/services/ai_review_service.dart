@@ -1233,7 +1233,7 @@ Respond ONLY with a valid JSON object matching this exact schema (no markdown fe
       if (allowTokenFallback &&
           maxTokens > 4096 &&
           _shouldFallbackMaxTokens(res.statusCode, res.data)) {
-        return _sendOpenAiCompatible(
+        return await _sendOpenAiCompatible(
           settings: settings,
           systemPrompt: systemPrompt,
           userPrompt: userPrompt,
