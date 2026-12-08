@@ -90,4 +90,5 @@ jobs:
         run: |
           shorebird patch android \
             --release-version="$RELEASE_VERSION" \
-            --track="$TRACK"
+            --track="$TRACK" \
+            --allow-asset-diffs

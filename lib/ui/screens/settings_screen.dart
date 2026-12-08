@@ -223,9 +223,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         case PinLockService.autoLockImmediate:
           return Icons.bolt_rounded;
         case PinLockService.autoLock5Min:
-          return Icons.timelapse_rounded;
+          return Icons.schedule_rounded;
         case PinLockService.autoLockColdStart:
-          return Icons.power_settings_new_rounded;
+          return Icons.smartphone_rounded;
         case PinLockService.autoLock1Min:
         default:
           return Icons.timer_outlined;
@@ -579,8 +579,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildSwitchRow(
                   switchKey: const ValueKey('switch_pin_lock'),
                   icon: settings.pinEnabled
-                      ? Icons.lock_rounded
-                      : Icons.lock_open_rounded,
+                      ? Icons.lock_outline_rounded
+                      : Icons.shield_rounded,
                   title: s.pinLockTitle,
                   subtitle: settings.pinEnabled
                       ? s.pinLockSubOn(s.pinAutoLockLabel(settings.pinAutoLock))
@@ -639,7 +639,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     size: 40,
                                     radius: 14,
                                     iconSize: 20,
-                                    icon: Icons.password_rounded,
+                                    icon: Icons.key_rounded,
                                     backgroundColor: cs.primaryFixed,
                                     iconColor: cs.onPrimaryFixed,
                                   ),

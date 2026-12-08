@@ -358,8 +358,8 @@ class _PinLockScreenState extends State<PinLockScreen>
                               radius: compact ? 16 : 20,
                               iconSize: compact ? 24 : 28,
                               icon: isLockedOut
-                                  ? Icons.lock_clock_rounded
-                                  : Icons.lock_rounded,
+                                  ? Icons.hourglass_top_rounded
+                                  : Icons.lock_outline_rounded,
                               backgroundColor: isLockedOut
                                   ? cs.errorContainer
                                   : cs.primaryContainer,
@@ -701,8 +701,7 @@ class _PinLockScreenState extends State<PinLockScreen>
                         ? null
                         : _onBackspacePressed,
                     child: Center(
-                      child: Icon(
-                        Icons.backspace_outlined,
+                      child: _BackspaceIcon(
                         size: 24,
                         color: _entered.isEmpty
                             ? cs.onSurfaceVariant.withValues(alpha: 0.4)
@@ -793,4 +792,65 @@ class _DigitKey extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Custom-painted outlined backspace icon so Shorebird OTA patches do not
+/// introduce new MaterialIcons font glyphs missing from the base release.
+class _BackspaceIcon extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const _BackspaceIcon({required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _BackspacePainter(color),
+    );
+  }
+}
+
+class _BackspacePainter extends CustomPainter {
+  final Color color;
+
+  const _BackspacePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (w * 0.08).clamp(1.6, 2.2)
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final body = Path()
+      ..moveTo(w * 0.34, h * 0.22)
+      ..lineTo(w * 0.86, h * 0.22)
+      ..quadraticBezierTo(w * 0.92, h * 0.22, w * 0.92, h * 0.29)
+      ..lineTo(w * 0.92, h * 0.71)
+      ..quadraticBezierTo(w * 0.92, h * 0.78, w * 0.86, h * 0.78)
+      ..lineTo(w * 0.34, h * 0.78)
+      ..lineTo(w * 0.11, h * 0.50)
+      ..close();
+    canvas.drawPath(body, stroke);
+
+    // Inner × mark
+    canvas.drawLine(
+      Offset(w * 0.49, h * 0.39),
+      Offset(w * 0.71, h * 0.61),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(w * 0.71, h * 0.39),
+      Offset(w * 0.49, h * 0.61),
+      stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BackspacePainter oldDelegate) => oldDelegate.color != color;
 }
