@@ -772,7 +772,9 @@ class S {
   String get openOnGithubBtn => isRu ? 'Открыть на GitHub' : 'Open on GitHub';
   String get githubRepoTitle =>
       isRu ? 'Исходный код на GitHub' : 'Source Code on GitHub';
-  String get githubRepoSub => 'github.com/crewles/inha-app • Open Source';
+  String get githubRepoSub => isRu
+      ? 'github.com/crewles/inha-app • Публичный код'
+      : 'github.com/crewles/inha-app • Public Source';
   String get upToDateToast =>
       isRu ? 'Установлена последняя версия' : 'You are on the latest version';
   String get updateRepoPrivateToast => isRu
@@ -936,9 +938,9 @@ class S {
       : 'Instant wipe on sign out: tapping Log out permanently removes all saved passwords, diagnostic logs, downloaded files, and drafts from your phone.';
   String privacyClearFilesBtn(String size) =>
       isRu ? 'Очистить сохранённые файлы ($size)' : 'Clear Saved Files ($size)';
-  String get privacyCard4Overline => isRu ? 'ОТКРЫТЫЙ КОД' : 'OPEN SOURCE';
+  String get privacyCard4Overline => isRu ? 'ПУБЛИЧНЫЙ КОД' : 'PUBLIC SOURCE';
   String get privacyCard4Title =>
-      isRu ? 'Полная прозрачность кода' : 'Open Source & Transparent';
+      isRu ? 'Полная прозрачность кода' : 'Public Source & Transparent';
   String get privacyCard4Desc => isRu
       ? 'Весь исходный код приложения открыт для проверки любым студентом или преподавателем. В приложении нет рекламы, скрытой телеметрии и сбора статистики.'
       : 'Every line of code in the app is public and open for inspection by any student or faculty member. Zero ads, zero hidden analytics, zero tracking.';

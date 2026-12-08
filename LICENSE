@@ -1,21 +1,54 @@
-MIT License
+Inha App License — All Rights Reserved (Personal Use Only)
 
-Copyright (c) 2026 crewles
+Copyright (c) 2026 crewles. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This repository is publicly viewable for transparency and personal study,
+but it is NOT licensed under an open-source license.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Permitted Personal Use
+Individuals may download and use official releases of this software, inspect
+the source code, and build or modify copies locally strictly for their own
+personal, non-commercial use.
 
+2. Contributions (Pull Requests)
+You may fork this repository on GitHub and create modified branches solely
+for the purpose of submitting Pull Requests or reporting issues to the
+official repository (https://github.com/crewles/inha-app). By submitting a
+Pull Request or other contribution, you grant the copyright holder (crewles)
+a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to
+use, reproduce, modify, publish, distribute, and relicense your contribution
+as part of this software.
+
+3. Prohibited Uses
+Without prior written permission from the copyright holder, you may NOT:
+- Redistribute, republish, host, or share the software (in source or binary
+  form, modified or unmodified), including uploading APK/IPA builds to any
+  app store, website, channel, or distribution platform.
+- Sell, monetize, sublicense, or use the software for any commercial purpose
+  or as part of any commercial product or service.
+- Rebrand, distribute, deploy, or present the software (in whole or in part)
+  as an official or proprietary product of any university, educational
+  institution, company, or other organization.
+- Remove, obscure, or alter any copyright notice, attribution, or this
+  license text.
+
+4. Commercial and Institutional Licensing
+Any university, educational institution, organization, or individual wishing
+to redistribute, rebrand, deploy officially, or use this software outside
+personal non-commercial use must obtain prior written permission or a
+separate license from the copyright holder.
+
+5. No Affiliation
+Inha App is an independent, unofficial student-built client and is not
+affiliated with, endorsed by, or officially connected to Inha University or
+Inha University in Tashkent (IUT). All third-party names and trademarks
+belong to their respective owners.
+
+6. Disclaimer of Warranty and Limitation of Liability
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE.

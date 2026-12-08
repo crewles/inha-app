@@ -53,3 +53,6 @@ Use only anonymized or synthetic HTML fixtures for parser tests.
 3. UI changes are verified in both light and dark themes (`Material 3`).
 4. Commit messages follow Conventional Commits (for example, `feat(ui): ...`, `fix(parser): ...`, `docs: ...`).
 5. For documentation-only edits that do not require rebuilding a release, include `[skip ci]` in the commit title.
+
+## License & Contributions
+This project is licensed under **All Rights Reserved (Personal Use Only)** — see [LICENSE](LICENSE). Forking and modifying the repository is permitted solely for personal non-commercial use or for submitting Pull Requests back to this repository. By opening a Pull Request, you agree that your contribution may be used, distributed, and relicensed by the copyright holder as part of Inha App under [LICENSE](LICENSE).

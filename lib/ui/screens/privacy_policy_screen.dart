@@ -399,7 +399,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Card 4 — Open Source & Transparent
+          // Card 4 — Public Source & Transparent
           ExpressiveCard(
             borderRadius: 24,
             padding: const EdgeInsets.all(18),

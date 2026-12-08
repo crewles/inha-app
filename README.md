@@ -11,7 +11,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(arm64)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/crewles/inha-app/releases/latest)
 [![iOS](https://img.shields.io/badge/iOS-15.5%2B%20(IPA)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/crewles/inha-app/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-0F172A?style=for-the-badge)](LICENSE)
+[![License: Personal Use Only](https://img.shields.io/badge/License-Personal%20Use%20Only-0F172A?style=for-the-badge)](LICENSE)
 
 [Overview](#overview) · [Screenshots](#screenshots) · [Features](#features) · [Installation](#installation) · [Build from Source](#build-from-source) · [Architecture](#architecture)
 
@@ -185,4 +185,5 @@ inha-app/
 
 - Bug reports, feature requests, and Pull Requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup and checklist details.
 - Technical references & agent guidelines: [AGENTS.md](AGENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Portals & Services](docs/PORTALS.md) · [UI & Testing](docs/UI_AND_TESTING.md) · [Updates](docs/UPDATES.md).
-- Licensed under the MIT License — see [LICENSE](LICENSE) for full text.
+- **License:** All Rights Reserved — free for personal, non-commercial use only. Redistribution, commercial use, rebranding, or distribution on behalf of any university or organization without prior written permission is prohibited — see [LICENSE](LICENSE) for full terms.
+- **Disclaimer:** Inha App is an independent, unofficial student-built client and is not affiliated with or endorsed by Inha University in Tashkent (IUT).
