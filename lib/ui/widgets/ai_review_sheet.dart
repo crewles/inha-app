@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../services/ai_review_service.dart';
+import '../../services/pin_lock_service.dart';
 import '../../state/app_state.dart';
 import 'ai_config_sheet.dart';
 import 'app_haptics.dart';
@@ -109,7 +110,9 @@ class _AiReviewSheetState extends State<_AiReviewSheet> {
 
   Future<void> _pickFiles() async {
     AppHaptics.selection();
-    final res = await FilePicker.platform.pickFiles(allowMultiple: true);
+    final res = await PinLockService.runWithoutAutoLock(
+      () => FilePicker.platform.pickFiles(allowMultiple: true),
+    );
     if (res == null || !mounted) return;
     setState(() {
       for (final f in res.files) {

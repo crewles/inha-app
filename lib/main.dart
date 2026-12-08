@@ -8,6 +8,7 @@ import 'services/app_logger.dart';
 import 'state/app_state.dart';
 import 'ui/screens/home_shell.dart';
 import 'ui/screens/login_screen.dart';
+import 'ui/screens/pin_lock_screen.dart';
 import 'ui/theme/app_theme.dart';
 
 void main() {
@@ -32,8 +33,30 @@ void main() {
   );
 }
 
-class InhaApp extends StatelessWidget {
+class InhaApp extends StatefulWidget {
   const InhaApp({super.key});
+
+  @override
+  State<InhaApp> createState() => _InhaAppState();
+}
+
+class _InhaAppState extends State<InhaApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    context.read<AppState>().handleAppLifecycleState(state);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +79,27 @@ class InhaApp extends StatelessWidget {
           themeMode: app.themeMode,
           theme: AppTheme.buildTheme(lightScheme),
           darkTheme: AppTheme.buildTheme(darkScheme),
+          builder: (context, child) {
+            final content = child ?? const SizedBox.shrink();
+            final showLock =
+                !app.isInitializing && app.isLoggedIn && app.isAppLocked;
+            if (!showLock) return content;
+            return Stack(
+              children: [
+                ExcludeSemantics(
+                  child: IgnorePointer(
+                    child: FocusScope(
+                      canRequestFocus: false,
+                      child: content,
+                    ),
+                  ),
+                ),
+                const Positioned.fill(
+                  child: PinLockScreen.unlock(),
+                ),
+              ],
+            );
+          },
           home: app.isInitializing
               ? const Scaffold(
                   body: Center(child: CircularProgressIndicator()),

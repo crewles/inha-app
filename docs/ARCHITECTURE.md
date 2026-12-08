@@ -6,10 +6,14 @@
   - Registers `FlutterError.onError` and `PlatformDispatcher.instance.onError` to forward crashes to `AppLogger.instance.recordCrash(...)`.
   - Mounts `ChangeNotifierProvider<AppState>(create: (_) => AppState()..init())` at the root.
   - Wraps `MaterialApp` in `DynamicColorBuilder` so `AppState` theme settings and Material You dynamic palettes rebuild the whole app reactively.
+  - Observes `WidgetsBindingObserver` lifecycle transitions and mounts `PinLockScreen.unlock()` as a root `MaterialApp.builder` overlay whenever `isLoggedIn && isAppLocked` is true.
 - **State Orchestrator (`lib/state/app_state.dart`)**:
   - Boots offline-first from `AppDatabase.instance` (`inha_app.db`), then runs background/foreground syncs against `EclassService`, `InsService`, `TimetableService`, `UpdateService`, `AiReviewService`, and `NotificationService`.
   - Guards overlapping work with explicit in-flight flags/futures (`_assignmentsSyncInFlight`, `_privateFilesSyncInFlight`, `_autoDetectInFlight`, `_otaCheckFuture`).
-  - Exposes `AppState.navigatorKey` (`GlobalKey<NavigatorState>`) for notification-tap navigation.
+  - Exposes `AppState.navigatorKey` (`GlobalKey<NavigatorState>`) for notification-tap navigation (queuing notification payloads while locked until PIN unlock succeeds).
+- **App Lock PIN (`lib/services/pin_lock_service.dart`)**:
+  - Pure-Dart 4-digit PIN lock using salted iterated SHA-256 stored in `settings` (`pin_hash`, `pin_auto_lock`, `pin_failed_attempts`, `pin_locked_until_ms`).
+  - Cleared on logout (`clearAllData`), preserved across offline cache wipes (`clearCacheOnly`), and suppressed around external OS pickers (`FilePicker`, `DocumentScannerService`) via `PinLockService.runWithoutAutoLock`.
 
 ---
 

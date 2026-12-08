@@ -13,6 +13,7 @@ import '../services/eclass_service.dart';
 import '../services/ins_service.dart';
 import '../services/notification_diff.dart';
 import '../services/notification_service.dart';
+import '../services/pin_lock_service.dart';
 import '../services/timetable_service.dart';
 import '../services/update_service.dart';
 import '../ui/screens/assignment_detail_screen.dart';
@@ -78,6 +79,27 @@ class AppState extends ChangeNotifier {
   bool _assignmentsSyncedThisSession = false;
   bool _privateFilesSyncInFlight = false;
   int _customIdSeq = 0;
+
+  String _pinHash = '';
+  bool isAppLocked = false;
+  int pinFailedAttempts = 0;
+  int pinLockedUntilMs = 0;
+  DateTime? _backgroundedAt;
+  String? _pendingNotificationPayload;
+
+  bool get isPinConfigured => _pinHash.isNotEmpty && settings.pinEnabled;
+
+  Duration get pinLockoutRemaining {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (pinLockedUntilMs <= nowMs) return Duration.zero;
+    return Duration(milliseconds: pinLockedUntilMs - nowMs);
+  }
+
+  bool get isPinTemporarilyLocked => pinLockoutRemaining > Duration.zero;
+
+  int get pinAttemptsRemaining =>
+      (PinLockService.maxFailedAttempts - pinFailedAttempts)
+          .clamp(1, PinLockService.maxFailedAttempts);
 
   List<ScheduleEntry>? _cachedEffectiveEntries;
   List<ScheduleEntry>? _cachedEffectiveSourceEntries;
@@ -152,6 +174,10 @@ class AppState extends ChangeNotifier {
 
   void handleNotificationPayload(String payload) {
     if (!isLoggedIn) return;
+    if (isAppLocked) {
+      _pendingNotificationPayload = payload;
+      return;
+    }
     if (payload.startsWith('assignment::')) {
       final id = payload.substring('assignment::'.length);
       openTab(1);
@@ -360,6 +386,14 @@ class AppState extends ChangeNotifier {
     if (credentials != null) {
       eclass.restoreCredentials(credentials!);
     }
+
+    _pinHash = (await _db.getSetting('pin_hash'))?.trim() ?? '';
+    pinFailedAttempts =
+        int.tryParse((await _db.getSetting('pin_failed_attempts')) ?? '0') ?? 0;
+    pinLockedUntilMs =
+        int.tryParse((await _db.getSetting('pin_locked_until_ms')) ?? '0') ?? 0;
+    settings = settings.copyWith(pinEnabled: _pinHash.isNotEmpty);
+    isAppLocked = isLoggedIn && _pinHash.isNotEmpty;
 
     // Load full offline cache from SQLite immediately
     courses = await _db.getCourses();
@@ -606,11 +640,19 @@ class AppState extends ChangeNotifier {
       timetableGroup: '',
       timetableGroupAutoDetected: false,
       aiApiKey: '',
+      pinEnabled: false,
+      pinAutoLock: PinLockService.defaultAutoLockMode,
     );
     await _db.saveSetting('timetable_group', '');
     await _db.saveSetting('timetable_group_auto_detected', 'false');
     await _db.saveSetting('ai_api_key', '');
     credentials = null;
+    _pinHash = '';
+    isAppLocked = false;
+    pinFailedAttempts = 0;
+    pinLockedUntilMs = 0;
+    _backgroundedAt = null;
+    _pendingNotificationPayload = null;
     profileAvatarPath = null;
     hasCustomAvatar = false;
     _groupHints = [];
@@ -1730,6 +1772,112 @@ class AppState extends ChangeNotifier {
     return UpdateService.restartApp();
   }
 
+  // ── App Lock PIN ────────────────────────────────────────────
+
+  Future<void> setPin(String pin) async {
+    final hash = PinLockService.hashPin(pin);
+    await _db.saveSetting('pin_hash', hash);
+    await _db.saveSetting('pin_failed_attempts', '0');
+    await _db.saveSetting('pin_locked_until_ms', '0');
+    _pinHash = hash;
+    pinFailedAttempts = 0;
+    pinLockedUntilMs = 0;
+    isAppLocked = false;
+    _backgroundedAt = null;
+    settings = settings.copyWith(pinEnabled: true);
+    notifyListeners();
+  }
+
+  Future<bool> verifyPin(String pin, {DateTime? now}) async {
+    final nowMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    if (pinLockedUntilMs > nowMs) {
+      return false;
+    }
+    if (PinLockService.verifyPin(pin, _pinHash)) {
+      pinFailedAttempts = 0;
+      pinLockedUntilMs = 0;
+      await _db.saveSetting('pin_failed_attempts', '0');
+      await _db.saveSetting('pin_locked_until_ms', '0');
+      notifyListeners();
+      return true;
+    }
+
+    pinFailedAttempts += 1;
+    if (pinFailedAttempts >= PinLockService.maxFailedAttempts) {
+      pinLockedUntilMs = nowMs + PinLockService.lockoutDuration.inMilliseconds;
+      pinFailedAttempts = 0;
+    }
+    await _db.saveSetting('pin_failed_attempts', pinFailedAttempts.toString());
+    await _db.saveSetting('pin_locked_until_ms', pinLockedUntilMs.toString());
+    notifyListeners();
+    return false;
+  }
+
+  Future<bool> unlockWithPin(String pin, {DateTime? now}) async {
+    final ok = await verifyPin(pin, now: now);
+    if (!ok) return false;
+    isAppLocked = false;
+    _backgroundedAt = null;
+    notifyListeners();
+
+    final pending = _pendingNotificationPayload;
+    _pendingNotificationPayload = null;
+    if (pending != null && pending.isNotEmpty) {
+      handleNotificationPayload(pending);
+    }
+    return true;
+  }
+
+  Future<bool> changePin(String currentPin, String newPin) async {
+    final ok = await verifyPin(currentPin);
+    if (!ok) return false;
+    await setPin(newPin);
+    return true;
+  }
+
+  Future<bool> disablePin(String currentPin) async {
+    final ok = await verifyPin(currentPin);
+    if (!ok) return false;
+    await _db.saveSetting('pin_hash', '');
+    await _db.saveSetting('pin_failed_attempts', '0');
+    await _db.saveSetting('pin_locked_until_ms', '0');
+    _pinHash = '';
+    pinFailedAttempts = 0;
+    pinLockedUntilMs = 0;
+    isAppLocked = false;
+    _backgroundedAt = null;
+    settings = settings.copyWith(pinEnabled: false);
+    notifyListeners();
+    return true;
+  }
+
+  void handleAppLifecycleState(AppLifecycleState state, {DateTime? now}) {
+    if (!isLoggedIn || !isPinConfigured) {
+      _backgroundedAt = null;
+      return;
+    }
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      if (PinLockService.isAutoLockSuppressed) return;
+      _backgroundedAt ??= (now ?? DateTime.now());
+    } else if (state == AppLifecycleState.resumed) {
+      if (PinLockService.isAutoLockSuppressed) {
+        _backgroundedAt = null;
+        return;
+      }
+      final shouldLock = PinLockService.shouldLockOnResume(
+        mode: settings.pinAutoLock,
+        backgroundedAt: _backgroundedAt,
+        now: now ?? DateTime.now(),
+      );
+      _backgroundedAt = null;
+      if (shouldLock && !isAppLocked) {
+        isAppLocked = true;
+        notifyListeners();
+      }
+    }
+  }
+
   // ── Settings & Reminders ────────────────────────────────────
 
   Future<void> updateSettings(AppSettings updated) async {
@@ -1788,6 +1936,13 @@ class AppState extends ChangeNotifier {
     await _db.saveSetting(
       'ai_custom_supports_pdf',
       updated.aiCustomSupportsPdf.toString(),
+    );
+    final normalizedAutoLock =
+        PinLockService.normalizeAutoLockMode(updated.pinAutoLock);
+    await _db.saveSetting('pin_auto_lock', normalizedAutoLock);
+    settings = updated.copyWith(
+      pinEnabled: _pinHash.isNotEmpty,
+      pinAutoLock: normalizedAutoLock,
     );
     AppLogger.instance.enabled = updated.diagnosticsEnabled;
     notifyListeners();

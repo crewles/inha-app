@@ -853,6 +853,8 @@ class AppSettings {
   final String aiModel;
   final bool aiCustomSupportsImages;
   final bool aiCustomSupportsPdf;
+  final bool pinEnabled;
+  final String pinAutoLock; // immediate | 1m | 5m | cold_start
 
   static const int totalNotificationCategories = 6;
 
@@ -888,6 +890,8 @@ class AppSettings {
     this.aiModel = 'gemini-2.5-flash',
     this.aiCustomSupportsImages = false,
     this.aiCustomSupportsPdf = false,
+    this.pinEnabled = false,
+    this.pinAutoLock = '1m',
   });
 
   int get effectiveBgSyncIntervalMinutes =>
@@ -967,6 +971,8 @@ class AppSettings {
     String? aiModel,
     bool? aiCustomSupportsImages,
     bool? aiCustomSupportsPdf,
+    bool? pinEnabled,
+    String? pinAutoLock,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -1007,6 +1013,8 @@ class AppSettings {
       aiCustomSupportsImages:
           aiCustomSupportsImages ?? this.aiCustomSupportsImages,
       aiCustomSupportsPdf: aiCustomSupportsPdf ?? this.aiCustomSupportsPdf,
+      pinEnabled: pinEnabled ?? this.pinEnabled,
+      pinAutoLock: pinAutoLock ?? this.pinAutoLock,
     );
   }
 }

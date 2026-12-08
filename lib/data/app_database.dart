@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/models.dart';
+import '../services/pin_lock_service.dart';
 
 /// Local SQLite database storing all user data, credentials, and offline cache
 /// strictly on the user's Android device (also read by native EclassSyncWorker).
@@ -313,8 +314,15 @@ class AppDatabase {
       await txn.delete('ai_reviews');
       await txn.delete(
         'settings',
-        where: 'key IN (?, ?)',
-        whereArgs: ['ai_api_key', 'timetable_update_notice_tt_num'],
+        where: 'key IN (?, ?, ?, ?, ?, ?)',
+        whereArgs: [
+          'ai_api_key',
+          'timetable_update_notice_tt_num',
+          'pin_hash',
+          'pin_auto_lock',
+          'pin_failed_attempts',
+          'pin_locked_until_ms',
+        ],
       );
     });
   }
@@ -392,6 +400,8 @@ class AppDatabase {
           (map['ai_custom_supports_images'] ?? 'false') == 'true',
       aiCustomSupportsPdf:
           (map['ai_custom_supports_pdf'] ?? 'false') == 'true',
+      pinEnabled: (map['pin_hash'] ?? '').trim().isNotEmpty,
+      pinAutoLock: PinLockService.normalizeAutoLockMode(map['pin_auto_lock']),
     );
   }
 

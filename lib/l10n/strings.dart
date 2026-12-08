@@ -1560,4 +1560,140 @@ class S {
       : 'Review your custom edits against the new schedule or reset them.';
   String get keepEditsBannerBtn => isRu ? 'Проверил, ок' : 'Keep edits';
   String get resetEditsBannerBtn => isRu ? 'Сбросить' : 'Reset';
+
+  // ── App Lock PIN ────────────────────────────────────────────
+
+  String get securitySection => isRu ? 'Безопасность' : 'Security';
+  String get pinLockTitle => isRu ? 'PIN-код входа' : 'App Lock PIN';
+  String get pinLockSubOff => isRu
+      ? 'Защитить вход 4-значным кодом'
+      : 'Protect access with a 4-digit PIN';
+  String pinLockSubOn(String autoLockLabel) =>
+      isRu ? 'Автоблокировка: $autoLockLabel' : 'Auto-lock: $autoLockLabel';
+  String get pinChangeTitle => isRu ? 'Сменить PIN-код' : 'Change PIN';
+  String get pinChangeSub =>
+      isRu ? 'Задать новый 4-значный код' : 'Set a new 4-digit code';
+  String get pinAutoLockTitle => isRu ? 'Автоблокировка' : 'Auto-lock';
+  String get pinAutoLockSub => isRu
+      ? 'Когда запрашивать PIN после сворачивания'
+      : 'When to ask for PIN after leaving the app';
+
+  String pinAutoLockLabel(String mode) {
+    switch (mode) {
+      case 'immediate':
+        return isRu ? 'Сразу' : 'Immediately';
+      case '1m':
+        return isRu ? '1 мин' : '1 min';
+      case '5m':
+        return isRu ? '5 мин' : '5 min';
+      case 'cold_start':
+        return isRu ? 'При запуске' : 'On launch';
+      default:
+        return isRu ? '1 мин' : '1 min';
+    }
+  }
+
+  String pinAutoLockDesc(String mode) {
+    switch (mode) {
+      case 'immediate':
+        return isRu
+            ? 'Запрашивать сразу после сворачивания'
+            : 'Lock immediately after leaving the app';
+      case '5m':
+        return isRu
+            ? 'Если приложение было свёрнуто дольше 5 минут'
+            : 'Lock after 5 minutes in background';
+      case 'cold_start':
+        return isRu
+            ? 'Только при повторном запуске приложения'
+            : 'Only when launching the app fresh';
+      case '1m':
+      default:
+        return isRu
+            ? 'Если приложение было свёрнуто дольше 1 минуты'
+            : 'Lock after 1 minute in background';
+    }
+  }
+
+  String get pinEnabledToast =>
+      isRu ? 'PIN-код включён' : 'App Lock PIN enabled';
+  String get pinDisabledToast =>
+      isRu ? 'PIN-код отключён' : 'App Lock PIN disabled';
+  String get pinChangedToast =>
+      isRu ? 'PIN-код изменён' : 'PIN updated';
+
+  String get pinUnlockTitle => isRu ? 'Введите PIN-код' : 'Enter PIN';
+  String get pinUnlockSubtitle => isRu
+      ? 'Доступ к Inha App защищён кодом'
+      : 'Inha App access is PIN-protected';
+  String get pinSetupTitle => isRu ? 'Создайте PIN-код' : 'Create PIN';
+  String get pinSetupSubtitle => isRu
+      ? 'Введите 4 цифры для защиты входа'
+      : 'Enter 4 digits to lock the app';
+  String get pinConfirmTitle => isRu ? 'Повторите PIN-код' : 'Confirm PIN';
+  String get pinConfirmSubtitle => isRu
+      ? 'Введите код ещё раз для проверки'
+      : 'Re-enter your 4-digit PIN';
+  String get pinVerifyCurrentTitle =>
+      isRu ? 'Текущий PIN-код' : 'Current PIN';
+  String get pinVerifyCurrentSubtitle => isRu
+      ? 'Подтвердите текущий код, чтобы продолжить'
+      : 'Confirm your current PIN to continue';
+  String get pinDisableTitle =>
+      isRu ? 'Отключение PIN-кода' : 'Disable PIN';
+  String get pinDisableSubtitle => isRu
+      ? 'Введите текущий PIN-код для отключения'
+      : 'Enter your current PIN to turn off lock';
+  String get pinNewTitle => isRu ? 'Новый PIN-код' : 'New PIN';
+  String get pinNewSubtitle => isRu
+      ? 'Придумайте новый 4-значный код'
+      : 'Choose a new 4-digit PIN';
+  String get pinMismatchError =>
+      isRu ? 'PIN-коды не совпадают' : 'PINs do not match';
+
+  String pinWrongAttemptsLeft(int remaining) {
+    if (!isRu) {
+      return remaining == 1
+          ? 'Incorrect PIN • 1 attempt left'
+          : 'Incorrect PIN • $remaining attempts left';
+    }
+    final mod100 = remaining % 100;
+    final mod10 = remaining % 10;
+    if (mod10 == 1 && mod100 != 11) {
+      return 'Неверный PIN • Осталась $remaining попытка';
+    }
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return 'Неверный PIN • Осталось $remaining попытки';
+    }
+    return 'Неверный PIN • Осталось $remaining попыток';
+  }
+
+  String pinLockedOutFor(int seconds) {
+    final sVal = seconds < 1 ? 1 : seconds;
+    if (!isRu) {
+      return 'Too many attempts. Try again in ${sVal}s';
+    }
+    final mod100 = sVal % 100;
+    final mod10 = sVal % 10;
+    final unit = (mod10 == 1 && mod100 != 11)
+        ? 'секунду'
+        : (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14))
+            ? 'секунды'
+            : 'секунд';
+    return 'Слишком много попыток. Подождите $sVal $unit';
+  }
+
+  String get pinForgotBtn => isRu ? 'Забыли PIN?' : 'Forgot PIN?';
+  String get pinForgotTitle =>
+      isRu ? 'Сбросить PIN и выйти?' : 'Reset PIN and log out?';
+  String get pinForgotBody => isRu
+      ? 'Локальные данные, кэш и сохранённый вход будут удалены. После повторного входа в eClass можно будет задать новый PIN.'
+      : 'Local data, cache, and saved login will be cleared. Sign in to eClass again to set a new PIN.';
+  String get pinForgotConfirmBtn =>
+      isRu ? 'Выйти и сбросить' : 'Log out & reset';
+  String get pinDeleteDigit => isRu ? 'Удалить цифру' : 'Delete digit';
+  String get pinStartOverBtn => isRu ? 'Ввести заново' : 'Start over';
+  String pinDotsSemantics(int entered, int total) => isRu
+      ? 'Введено $entered из $total цифр'
+      : '$entered of $total digits entered';
 }

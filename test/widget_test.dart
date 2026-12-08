@@ -745,18 +745,16 @@ void main() {
     expect(find.text('Use custom INS password'), findsOneWidget);
   });
 
-  testWidgets('SettingsScreen & HomeShell render Auto/Custom INS badges',
+  testWidgets(
+      'SettingsScreen renders account card without INS password row and HomeShell renders NavigationBar',
       (tester) async {
     final customApp = FakeAppState(withIns: true);
     await tester.pumpWidget(_wrap(customApp, const SettingsScreen()));
     await tester.pumpAndSettle();
     expect(find.text('Sirazetdinov Artem'), findsOneWidget);
-    expect(find.text('Custom'), findsOneWidget);
-
-    final autoApp = FakeAppState(withIns: false);
-    await tester.pumpWidget(_wrap(autoApp, const SettingsScreen()));
-    await tester.pumpAndSettle();
-    expect(find.text('Auto (eClass)'), findsOneWidget);
+    expect(find.text('Change INS Password'), findsNothing);
+    expect(find.text('Auto (eClass)'), findsNothing);
+    expect(find.text('Custom'), findsNothing);
 
     await tester.scrollUntilVisible(
       find.text('Log out of Inha Portal'),

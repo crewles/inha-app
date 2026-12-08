@@ -5,6 +5,8 @@ import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'pin_lock_service.dart';
+
 /// Represents a locally persisted scanned PDF document.
 class ScannedDocument {
   final String path;
@@ -113,7 +115,9 @@ class DocumentScannerService {
 
     final DocumentScanningResult result;
     try {
-      result = await _scanRunner(options);
+      result = await PinLockService.runWithoutAutoLock(
+        () => _scanRunner(options),
+      );
     } on PlatformException catch (e) {
       final msg = (e.message ?? '').toLowerCase();
       if (msg.contains('cancel')) {

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../l10n/strings.dart';
 import '../../models/models.dart';
 import '../../services/document_scanner_service.dart';
+import '../../services/pin_lock_service.dart';
 import '../../state/app_state.dart';
 import 'app_haptics.dart';
 import 'expressive_widgets.dart';
@@ -153,7 +154,9 @@ Future<PlatformFile?> pickFileForAssignment(
 
   switch (source) {
     case 'device':
-      final res = await FilePicker.platform.pickFiles();
+      final res = await PinLockService.runWithoutAutoLock(
+        () => FilePicker.platform.pickFiles(),
+      );
       if (res == null || res.files.single.path == null) return null;
       return res.files.single;
     case 'scans_drafts':

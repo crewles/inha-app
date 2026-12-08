@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/models.dart';
 import '../../services/document_scanner_service.dart';
+import '../../services/pin_lock_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/ai_review_sheet.dart';
 import '../widgets/app_haptics.dart';
@@ -59,7 +60,9 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
 
   Future<void> _pickFile() async {
     AppHaptics.selection();
-    final res = await FilePicker.platform.pickFiles();
+    final res = await PinLockService.runWithoutAutoLock(
+      () => FilePicker.platform.pickFiles(),
+    );
     if (res != null && res.files.single.path != null && mounted) {
       setState(() => _pickedFile = res.files.single);
     }

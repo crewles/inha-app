@@ -4,6 +4,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
+import '../../services/pin_lock_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/app_haptics.dart';
 import '../widgets/assignment_file_picker_sheet.dart';
@@ -351,7 +352,9 @@ class _DraftsScreenState extends State<DraftsScreen> {
     if (chosen == null || !mounted) return;
 
     final s = app.s;
-    final picked = await FilePicker.platform.pickFiles();
+    final picked = await PinLockService.runWithoutAutoLock(
+      () => FilePicker.platform.pickFiles(),
+    );
     if (picked == null || picked.files.single.path == null || !mounted) return;
 
     await app.stageLocalDraft(

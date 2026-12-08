@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/models.dart';
 import '../../services/ai_review_service.dart';
+import '../../services/pin_lock_service.dart';
 import '../../services/update_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/ai_config_sheet.dart';
@@ -19,6 +20,7 @@ import 'document_scanner_screen.dart';
 import 'drafts_screen.dart';
 import 'logs_screen.dart';
 import 'notification_settings_screen.dart';
+import 'pin_lock_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'widget_gallery_screen.dart';
 
@@ -124,9 +126,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         key: const ValueKey('avatar_choose_gallery_btn'),
                         onPressed: () async {
                           AppHaptics.selection();
-                          final picked = await FilePicker.platform.pickFiles(
-                            type: FileType.image,
-                            allowMultiple: false,
+                          final picked = await PinLockService.runWithoutAutoLock(
+                            () => FilePicker.platform.pickFiles(
+                              type: FileType.image,
+                              allowMultiple: false,
+                            ),
                           );
                           final files = picked?.files;
                           final path = (files != null && files.isNotEmpty)
@@ -208,6 +212,197 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _showAutoLockSheet(BuildContext context, AppState app) async {
+    final s = app.s;
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final current = app.settings.pinAutoLock;
+
+    IconData iconForMode(String mode) {
+      switch (mode) {
+        case PinLockService.autoLockImmediate:
+          return Icons.bolt_rounded;
+        case PinLockService.autoLock5Min:
+          return Icons.timelapse_rounded;
+        case PinLockService.autoLockColdStart:
+          return Icons.power_settings_new_rounded;
+        case PinLockService.autoLock1Min:
+        default:
+          return Icons.timer_outlined;
+      }
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: cs.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetCtx).size.height * 0.8,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: SquircleIcon(
+                          size: 42,
+                          radius: 14,
+                          iconSize: 22,
+                          icon: Icons.timer_outlined,
+                          backgroundColor: cs.primaryFixed,
+                          iconColor: cs.onPrimaryFixed,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                s.pinAutoLockTitle,
+                                style: tt.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              s.pinAutoLockSub,
+                              style: tt.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  for (var i = 0;
+                      i < PinLockService.allAutoLockModes.length;
+                      i++) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    Builder(
+                      builder: (_) {
+                        final mode = PinLockService.allAutoLockModes[i];
+                        final selected = current == mode;
+                        return Material(
+                          color: selected
+                              ? cs.primaryContainer
+                              : cs.surfaceContainerHigh,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            side: BorderSide(
+                              color: selected
+                                  ? cs.primary.withValues(alpha: 0.45)
+                                  : cs.outlineVariant.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            key: ValueKey('pin_autolock_$mode'),
+                            onTap: () async {
+                              AppHaptics.selection();
+                              Navigator.of(sheetCtx).pop();
+                              await app.updateSettings(
+                                app.settings.copyWith(pinAutoLock: mode),
+                              );
+                            },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 56),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                child: Row(
+                                  children: [
+                                    ExcludeSemantics(
+                                      child: SquircleIcon(
+                                        size: 36,
+                                        radius: 12,
+                                        iconSize: 19,
+                                        icon: iconForMode(mode),
+                                        backgroundColor: selected
+                                            ? cs.primary.withValues(alpha: 0.16)
+                                            : cs.surfaceContainerHighest,
+                                        iconColor: selected
+                                            ? cs.onPrimaryContainer
+                                            : cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            s.pinAutoLockLabel(mode),
+                                            style: tt.titleSmall?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              color: selected
+                                                  ? cs.onPrimaryContainer
+                                                  : cs.onSurface,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            s.pinAutoLockDesc(mode),
+                                            style: tt.bodySmall?.copyWith(
+                                              color: selected
+                                                  ? cs.onPrimaryContainer
+                                                      .withValues(alpha: 0.85)
+                                                  : cs.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    ExcludeSemantics(
+                                      child: Icon(
+                                        selected
+                                            ? Icons.check_circle_rounded
+                                            : Icons
+                                                .radio_button_unchecked_rounded,
+                                        size: 22,
+                                        color: selected
+                                            ? cs.primary
+                                            : cs.onSurfaceVariant
+                                                .withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _confirmLogout(BuildContext context, AppState app) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -248,7 +443,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         formatPersonName(app.insData?.studentInfo['name'] ?? '');
     final gradeYear = (app.insData?.studentInfo['grade_year'] ?? '').trim();
     final displayName = studentName.isNotEmpty ? studentName : studentId;
-    final hasCustomIns = (app.credentials?.insPassword ?? '').trim().isNotEmpty;
     final isIos = !kIsWeb && Platform.isIOS;
 
     return Scaffold(
@@ -369,77 +563,233 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                   ],
                 ),
-                _divider(cs),
-                MergeSemantics(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => showInsPasswordDialog(context, app),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            ExcludeSemantics(
-                              child: SquircleIcon(
-                                size: 40,
-                                radius: 14,
-                                iconSize: 20,
-                                icon: Icons.key_rounded,
-                                backgroundColor: cs.primaryFixed,
-                                iconColor: cs.onPrimaryFixed,
-                              ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // ── SECURITY ─────────────────────────────────────────
+          _sectionLabel(tt, cs, s.securitySection),
+          ExpressiveCard(
+            borderRadius: 24,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildSwitchRow(
+                  switchKey: const ValueKey('switch_pin_lock'),
+                  icon: settings.pinEnabled
+                      ? Icons.lock_rounded
+                      : Icons.lock_open_rounded,
+                  title: s.pinLockTitle,
+                  subtitle: settings.pinEnabled
+                      ? s.pinLockSubOn(s.pinAutoLockLabel(settings.pinAutoLock))
+                      : s.pinLockSubOff,
+                  value: settings.pinEnabled,
+                  onChanged: (v) async {
+                    AppHaptics.selection();
+                    final result = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => v
+                            ? const PinLockScreen.setup()
+                            : const PinLockScreen.disable(),
+                      ),
+                    );
+                    if (result == true && context.mounted) {
+                      showQuickToast(
+                        context,
+                        v ? s.pinEnabledToast : s.pinDisabledToast,
+                      );
+                    }
+                  },
+                  cs: cs,
+                  tt: tt,
+                ),
+                if (settings.pinEnabled) ...[
+                  _divider(cs),
+                  MergeSemantics(
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const ValueKey('change_pin_btn'),
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () async {
+                          AppHaptics.light();
+                          final result =
+                              await Navigator.of(context).push<bool>(
+                            MaterialPageRoute(
+                              builder: (_) => const PinLockScreen.change(),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    s.changeInsPassword,
-                                    style: tt.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                          );
+                          if (result == true && context.mounted) {
+                            showQuickToast(context, s.pinChangedToast);
+                          }
+                        },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 6),
+                            child: Row(
+                              children: [
+                                ExcludeSemantics(
+                                  child: SquircleIcon(
+                                    size: 40,
+                                    radius: 14,
+                                    iconSize: 20,
+                                    icon: Icons.password_rounded,
+                                    backgroundColor: cs.primaryFixed,
+                                    iconColor: cs.onPrimaryFixed,
                                   ),
-                                  Text(
-                                    s.updateInsSub,
-                                    style: tt.bodySmall?.copyWith(
-                                      color: cs.onSurfaceVariant,
-                                    ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s.pinChangeTitle,
+                                        style: tt.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        s.pinChangeSub,
+                                        style: tt.bodySmall?.copyWith(
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 8),
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 20,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            ExpressivePill(
-                              icon: hasCustomIns
-                                  ? Icons.check_circle_rounded
-                                  : Icons.sync_rounded,
-                              label: hasCustomIns
-                                  ? s.insOverrideBadge
-                                  : s.insAutoPasswordBadge,
-                              backgroundColor: hasCustomIns
-                                  ? cs.primaryFixed
-                                  : cs.secondaryFixed,
-                              foregroundColor: hasCustomIns
-                                  ? cs.onPrimaryFixed
-                                  : cs.onSecondaryFixed,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            const SizedBox(width: 6),
-                            ExcludeSemantics(
-                              child: Icon(
-                                Icons.edit_outlined,
-                                size: 18,
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                  _divider(cs),
+                  MergeSemantics(
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const ValueKey('pin_autolock_selector'),
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          AppHaptics.light();
+                          _showAutoLockSheet(context, app);
+                        },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 6),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final textScale =
+                                    MediaQuery.textScalerOf(context).scale(1.0);
+                                final stackVertical = textScale > 1.3 ||
+                                    constraints.maxWidth < 330;
+                                final labelRow = Row(
+                                  children: [
+                                    ExcludeSemantics(
+                                      child: SquircleIcon(
+                                        size: 40,
+                                        radius: 14,
+                                        iconSize: 20,
+                                        icon: Icons.timer_outlined,
+                                        backgroundColor: cs.primaryFixed,
+                                        iconColor: cs.onPrimaryFixed,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            s.pinAutoLockTitle,
+                                            style: tt.titleSmall?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          Text(
+                                            s.pinAutoLockSub,
+                                            style: tt.bodySmall?.copyWith(
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                );
+                                final valuePill = Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ExpressivePill(
+                                      label: s
+                                          .pinAutoLockLabel(settings.pinAutoLock),
+                                      backgroundColor: cs.primaryContainer,
+                                      foregroundColor: cs.onPrimaryContainer,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    ExcludeSemantics(
+                                      child: Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 20,
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                );
+
+                                if (stackVertical) {
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      labelRow,
+                                      const SizedBox(height: 10),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: valuePill,
+                                      ),
+                                    ],
+                                  );
+                                }
+
+                                return Row(
+                                  children: [
+                                    Expanded(child: labelRow),
+                                    const SizedBox(width: 8),
+                                    valuePill,
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
