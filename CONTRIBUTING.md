@@ -31,6 +31,13 @@ flutter build apk --debug
 - `android/app/src/main/kotlin/uz/inha/inhahub/` — native Android code (home-screen widgets, WorkManager, APK installer)
 - `test/` — unit and widget tests
 
+## Technical Documentation
+- [AGENTS.md](AGENTS.md) — AI coding-agent instructions, invariants, and verification bar
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — `AppState`, SQLite schema (`v5`), Kotlin widget/worker bridge, and Android/iOS parity
+- [docs/PORTALS.md](docs/PORTALS.md) — `eClass`, `INS`, `EduPage`, `AI Review`, redirects, and parser contracts
+- [docs/UI_AND_TESTING.md](docs/UI_AND_TESTING.md) — Material You theming, `RU`/`EN` localization, and test checks
+- [docs/UPDATES.md](docs/UPDATES.md) — Shorebird OTA patches and GitHub Releases pipeline
+
 ## Security & Privacy
 Under no circumstances should you **commit** or attach to public Issues/PRs:
 - real student IDs, passwords, session cookies, or tokens;

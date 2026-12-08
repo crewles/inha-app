@@ -7,7 +7,7 @@
 **Native mobile client for Inha University in Tashkent (IUT) students**  
 `eClass` · `INS Portal` · `EduPage` · `Material 3 Expressive` · `Offline-First`
 
-[![Version](https://img.shields.io/badge/version-1.2.11-1D4ED8?style=for-the-badge)](https://github.com/crewles/inha-app/releases)
+[![Version](https://img.shields.io/badge/version-1.2.12-1D4ED8?style=for-the-badge)](https://github.com/crewles/inha-app/releases)
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Android](https://img.shields.io/badge/Android-7.0%2B%20(arm64)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/crewles/inha-app/releases/latest)
 [![iOS](https://img.shields.io/badge/iOS-15.5%2B%20(IPA)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/crewles/inha-app/releases/latest)
@@ -166,7 +166,7 @@ inha-app/
 │   └── res/                      # Widget layouts, adaptive icon, Material You palettes
 ├── docs/screenshots/             # UI screenshots and app icon for README
 ├── lib/
-│   ├── data/                     # Local SQLite database (AppDatabase v4)
+│   ├── data/                     # Local SQLite database (AppDatabase v5)
 │   ├── l10n/                     # Bilingual localization (EN / RU)
 │   ├── models/                   # Course, Assignment, INS, Timetable, AI, Syllabus models
 │   ├── services/                 # eClass, INS, EduPage, AI review, scanner, notifications
@@ -184,4 +184,5 @@ inha-app/
 ## Contributing & License
 
 - Bug reports, feature requests, and Pull Requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup and checklist details.
+- Technical references & agent guidelines: [AGENTS.md](AGENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Portals & Services](docs/PORTALS.md) · [UI & Testing](docs/UI_AND_TESTING.md) · [Updates](docs/UPDATES.md).
 - Licensed under the MIT License — see [LICENSE](LICENSE) for full text.
