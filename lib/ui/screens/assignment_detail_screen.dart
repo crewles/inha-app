@@ -190,7 +190,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
     final days = diff ~/ 86400;
     final hours = (diff % 86400) ~/ 3600;
     final mins = (diff % 3600) ~/ 60;
-    return s.dueInCountdown(days, hours, mins);
+    return s.dueInShort(days, hours, mins);
   }
 
   @override
@@ -311,72 +311,14 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
             ),
             const SizedBox(height: 14),
 
-            // Deadline & Points Bento Card (Stitch #12)
-            ExpressiveCard(
-              borderRadius: 24,
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  SquircleIcon(
-                    size: 46,
-                    radius: 15,
-                    iconSize: 23,
-                    icon: a.isSubmitted
-                        ? Icons.task_alt_rounded
-                        : Icons.alarm_rounded,
-                    backgroundColor: dueBg,
-                    iconColor: dueFg,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          a.due.isNotEmpty ? a.due : s.deadlineSectionLabel,
-                          style: tt.labelSmall?.copyWith(
-                            color: isOverdue || isUrgent
-                                ? cs.error
-                                : cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          a.isGradedOnly
-                              ? s.gradedLabel
-                              : (a.isSubmitted
-                                  ? s.submitted
-                                  : _countdownText(a, s)),
-                          style: tt.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (a.gradeDisplay != null)
-                    ExpressivePill(
-                      icon: Icons.grade_rounded,
-                      label: a.gradeDisplay!,
-                      backgroundColor: cs.secondaryFixed,
-                      foregroundColor: cs.onSecondaryFixed,
-                      fontWeight: FontWeight.w800,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 7),
-                    )
-                  else if (a.effectiveMaxPoints != null)
-                    ExpressivePill(
-                      icon: Icons.star_outline_rounded,
-                      label: s.maxPointsLabel(a.effectiveMaxPoints!),
-                      backgroundColor: cs.primary,
-                      foregroundColor: cs.onPrimary,
-                      fontWeight: FontWeight.w700,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 7),
-                    ),
-                ],
-              ),
+            // Deadline & Points Bento Row
+            _buildBentoHeader(
+              a: a,
+              cs: cs,
+              tt: tt,
+              s: s,
+              dueBg: dueBg,
+              dueFg: dueFg,
             ),
             const SizedBox(height: 14),
 
@@ -394,8 +336,8 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                         radius: 12,
                         iconSize: 20,
                         icon: Icons.description_outlined,
-                        backgroundColor: cs.secondaryFixed,
-                        iconColor: cs.onSecondaryFixed,
+                        backgroundColor: cs.primaryFixed,
+                        iconColor: cs.onPrimaryFixed,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -781,6 +723,125 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildBentoHeader({
+    required Assignment a,
+    required ColorScheme cs,
+    required TextTheme tt,
+    required dynamic s,
+    required Color dueBg,
+    required Color dueFg,
+  }) {
+    final isDone = a.isSubmitted || a.isGradedOnly;
+    final timeCard = _buildBentoMetricCard(
+      key: const ValueKey('ad_bento_time'),
+      backgroundColor: dueBg,
+      foregroundColor: dueFg,
+      icon: isDone ? Icons.task_alt_rounded : Icons.alarm_rounded,
+      label: isDone ? s.statusBentoLabel : s.timeLeftLabel,
+      value: a.isGradedOnly
+          ? s.gradedLabel
+          : (a.isSubmitted ? s.submitted : _countdownText(a, s)),
+      subtitle: a.due.isNotEmpty ? s.dueShortPrefix(a.due) : null,
+      tt: tt,
+    );
+
+    final hasGrade = a.gradeDisplay != null;
+    final hasMax = a.effectiveMaxPoints != null;
+    if (!hasGrade && !hasMax) return timeCard;
+
+    final scoreCard = _buildBentoMetricCard(
+      key: const ValueKey('ad_bento_score'),
+      backgroundColor: hasGrade ? cs.secondaryFixed : cs.primaryFixed,
+      foregroundColor: hasGrade ? cs.onSecondaryFixed : cs.onPrimaryFixed,
+      icon: hasGrade ? Icons.grade_rounded : Icons.star_outline_rounded,
+      label: hasGrade ? s.gradeBentoLabel : s.maxScoreLabel,
+      value: hasGrade ? a.gradeDisplay! : s.maxPointsLabel(a.effectiveMaxPoints!),
+      subtitle: hasGrade ? s.gradedLabel : s.gradedAssignmentSub,
+      tt: tt,
+    );
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: timeCard),
+          const SizedBox(width: 12),
+          Expanded(child: scoreCard),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBentoMetricCard({
+    Key? key,
+    required Color backgroundColor,
+    required Color foregroundColor,
+    required IconData icon,
+    required String label,
+    required String value,
+    required TextTheme tt,
+    String? subtitle,
+  }) {
+    return Container(
+      key: key,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: foregroundColor.withValues(alpha: 0.85),
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.labelSmall?.copyWith(
+                    color: foregroundColor.withValues(alpha: 0.85),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: tt.titleLarge?.copyWith(
+              color: foregroundColor,
+              fontWeight: FontWeight.w800,
+              height: 1.15,
+            ),
+          ),
+          if (subtitle != null && subtitle.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: tt.bodySmall?.copyWith(
+                color: foregroundColor.withValues(alpha: 0.8),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

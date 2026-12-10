@@ -851,6 +851,35 @@ void main() {
   });
 
   testWidgets(
+      'AssignmentDetailScreen renders 2-column bento cards and collapses when ungraded without max points',
+      (tester) async {
+    final app = FakeAppState();
+    await tester.pumpWidget(
+      _wrap(app, AssignmentDetailScreen(assignment: app.allAssignments.first)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('ad_bento_time')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ad_bento_score')), findsOneWidget);
+
+    const noScore = Assignment(
+      id: '101::noscore',
+      courseId: '101',
+      courseName: 'Algorithms',
+      name: 'Reading Task',
+      due: '25.11.2026 23:59',
+      status: '',
+    );
+    await tester.pumpWidget(
+      _wrap(app, const AssignmentDetailScreen(assignment: noScore)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('ad_bento_time')), findsOneWidget);
+    expect(find.byKey(const ValueKey('ad_bento_score')), findsNothing);
+  });
+
+  testWidgets(
       'AssignmentsScreen hide/restore deadline and Completion Breakdown sheet work',
       (tester) async {
     final app = FakeAppState();

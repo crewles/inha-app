@@ -230,127 +230,66 @@ class _InsScreenState extends State<InsScreen> {
     final relSync = formatRelativeTime(data.updatedAt, s);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
-    final gpaMetric = Semantics(
-      container: true,
-      label:
-          '${s.gpaLabel}: $gpaDisplay${hasNumericGpa ? ' / 4.5' : ''}, ${s.cumulativeLabel}',
-      child: ExcludeSemantics(
-        child: Column(
-          children: [
-            Text(
-              s.gpaLabel.toUpperCase(),
-              style: tt.labelSmall?.copyWith(
-                color: Colors.white,
-                letterSpacing: 0.7,
-              ),
+    Widget frostedTile({
+      required String label,
+      required String value,
+      required String semanticsLabel,
+    }) {
+      return Semantics(
+        container: true,
+        label: semanticsLabel,
+        child: ExcludeSemantics(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(16),
             ),
-            const SizedBox(height: 4),
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  gpaDisplay,
-                  style: tt.headlineSmall?.copyWith(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.labelSmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.titleMedium?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                if (hasNumericGpa)
-                  Text(
-                    ' / 4.5',
-                    style: tt.labelSmall?.copyWith(
-                      color: Colors.white,
-                    ),
-                  ),
               ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              s.cumulativeLabel,
-              style: tt.labelSmall?.copyWith(
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    final creditsMetric = Semantics(
-      container: true,
-      label:
-          '${s.creditsLabel}: ${acq.isEmpty ? '—' : acq}${att.isNotEmpty ? ' / $att' : ''}',
-      child: ExcludeSemantics(
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            children: [
-              Text(
-                s.creditsLabel.toUpperCase(),
-                style: tt.labelSmall?.copyWith(
-                  color: Colors.white,
-                  letterSpacing: 0.7,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    acq.isEmpty ? '—' : acq,
-                    style: tt.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (att.isNotEmpty)
-                    Text(
-                      ' / $att',
-                      style: tt.labelSmall?.copyWith(
-                        color: Colors.white,
-                      ),
-                    ),
-                ],
-              ),
-            ],
           ),
         ),
-      ),
-    );
+      );
+    }
 
-    final rankMetric = rank.isEmpty
-        ? null
-        : Semantics(
-            container: true,
-            label: '${s.rankLabel}: $rank',
-            child: ExcludeSemantics(
-              child: Column(
-                children: [
-                  Text(
-                    s.rankLabel.toUpperCase(),
-                    style: tt.labelSmall?.copyWith(
-                      color: Colors.white,
-                      letterSpacing: 0.7,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    rank,
-                    textAlign: TextAlign.center,
-                    style: tt.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    final creditsValue =
+        '${acq.isEmpty ? '—' : acq}${att.isNotEmpty ? ' / $att' : ''}';
+    final creditsTile = frostedTile(
+      label: s.creditsLabel,
+      value: creditsValue,
+      semanticsLabel: '${s.creditsLabel}: $creditsValue',
+    );
+    final secondaryTile = rank.isNotEmpty
+        ? frostedTile(
+            label: s.rankLabel,
+            value: rank,
+            semanticsLabel: '${s.rankLabel}: $rank',
+          )
+        : frostedTile(
+            label: s.navCourses,
+            value: '${data.courses.length}',
+            semanticsLabel: '${s.navCourses}: ${data.courses.length}',
           );
 
     return RefreshIndicator(
@@ -367,45 +306,14 @@ class _InsScreenState extends State<InsScreen> {
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        s.insPortalTitle,
-                        style: tt.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    s.insPortalTitle,
+                    style: tt.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        ExcludeSemantics(
-                          child: Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: cs.secondary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            s.insSyncSub,
-                            maxLines: textScale > 1.3 ? 2 : 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: tt.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -450,7 +358,7 @@ class _InsScreenState extends State<InsScreen> {
           const SizedBox(height: 16),
           HeroGradientCard(
             borderRadius: 28,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -460,7 +368,7 @@ class _InsScreenState extends State<InsScreen> {
                       child: InitialsAvatar(
                         name: displayName,
                         imagePath: app.profileAvatarPath,
-                        size: 44,
+                        size: 38,
                         backgroundColor: Colors.white.withValues(alpha: 0.2),
                         foregroundColor: Colors.white,
                       ),
@@ -493,49 +401,90 @@ class _InsScreenState extends State<InsScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.20),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: textScale >= 1.5
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            gpaMetric,
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Divider(
-                                height: 1,
-                                color: Colors.white.withValues(alpha: 0.24),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${s.cumulativeLabel} ${s.gpaLabel}'.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.labelSmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.7,
+                        ),
+                      ),
+                    ),
+                    if (semesters.isNotEmpty && textScale <= 1.3)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          s.termsCount(semesters.length),
+                          style: tt.labelSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Semantics(
+                  container: true,
+                  label:
+                      '${s.gpaLabel}: $gpaDisplay${hasNumericGpa ? ' / 4.5' : ''}, ${s.cumulativeLabel}',
+                  child: ExcludeSemantics(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.end,
+                      spacing: 6,
+                      children: [
+                        Text(
+                          gpaDisplay,
+                          style: tt.displayMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            height: 1.0,
+                          ),
+                        ),
+                        if (hasNumericGpa)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 3),
+                            child: Text(
+                              '/ 4.5',
+                              style: tt.titleLarge?.copyWith(
+                                color: Colors.white.withValues(alpha: 0.8),
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            creditsMetric,
-                            if (rankMetric != null) ...[
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 8),
-                                child: Divider(
-                                  height: 1,
-                                  color: Colors.white.withValues(alpha: 0.24),
-                                ),
-                              ),
-                              rankMetric,
-                            ],
-                          ],
-                        )
-                      : Row(
-                          children: [
-                            Expanded(child: gpaMetric),
-                            Expanded(child: creditsMetric),
-                            if (rankMetric != null) Expanded(child: rankMetric),
-                          ],
-                        ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
+                const SizedBox(height: 12),
+                if (textScale >= 1.5)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      creditsTile,
+                      const SizedBox(height: 10),
+                      secondaryTile,
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(child: creditsTile),
+                      const SizedBox(width: 10),
+                      Expanded(child: secondaryTile),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -668,43 +617,12 @@ class _InsScreenState extends State<InsScreen> {
             ),
           ],
           const SizedBox(height: 14),
-          Builder(
-            builder: (_) {
-              final headerWidget = Semantics(
-                header: true,
-                child: Text(
-                  s.enrolledCourses(visible.length),
-                  style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                ),
-              );
-              final gradingWidget = Text(
-                s.letterGrading,
-                textAlign: TextAlign.end,
-                style: tt.labelSmall?.copyWith(
-                  color: cs.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              );
-              if (textScale > 1.3) {
-                return SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [headerWidget, gradingWidget],
-                  ),
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: headerWidget),
-                  const SizedBox(width: 8),
-                  gradingWidget,
-                ],
-              );
-            },
+          Semantics(
+            header: true,
+            child: Text(
+              s.enrolledCourses(visible.length),
+              style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
           const SizedBox(height: 10),
           for (int i = 0; i < visible.length; i++) ...[

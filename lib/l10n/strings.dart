@@ -431,6 +431,18 @@ class S {
       isRu ? 'Выбрать файл с устройства' : 'Choose solution file';
   String get changeFile => isRu ? 'Заменить файл' : 'Replace file';
   String maxPointsLabel(String pts) => isRu ? 'Макс. $pts б.' : '$pts Pts Max';
+  String get timeLeftLabel => isRu ? 'ОСТАЛОСЬ' : 'TIME LEFT';
+  String get statusBentoLabel => isRu ? 'СТАТУС' : 'STATUS';
+  String get maxScoreLabel => isRu ? 'МАКС. БАЛЛ' : 'MAX SCORE';
+  String get gradeBentoLabel => isRu ? 'ОЦЕНКА' : 'GRADE';
+  String get gradedAssignmentSub =>
+      isRu ? 'Оцениваемое задание' : 'Graded assignment';
+  String dueShortPrefix(String due) => isRu ? 'До $due' : 'Due $due';
+  String dueInShort(int d, int h, int m) {
+    if (d > 0) return isRu ? '$dд $hч' : '${d}d ${h}h';
+    if (h > 0) return isRu ? '$hч $mм' : '${h}h ${m}m';
+    return isRu ? '$m мин' : '${m}m';
+  }
   String dueInCountdown(int d, int h, int m) {
     if (d > 0) return isRu ? 'Осталось $dд $hч' : '${d}d ${h}h remaining';
     if (h > 0) return isRu ? 'Осталось $hч $mм' : '${h}h ${m}m remaining';
