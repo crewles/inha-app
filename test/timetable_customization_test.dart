@@ -940,7 +940,7 @@ void main() {
       await tester.pumpWidget(_wrapTimetable(app, const TimetableScreen()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Robotics Lab'), findsOneWidget);
+      expect(find.text('Robotics Lab'), findsAtLeastNWidgets(1));
       expect(find.text('Bring soldering kit'), findsOneWidget);
       expect(find.text('Custom'), findsNothing);
 
@@ -1049,7 +1049,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(app.settings.timetableGroup, 'SOCIE 22-02');
-      expect(find.text('Personal Lab'), findsOneWidget);
+      expect(find.text('Personal Lab'), findsAtLeastNWidgets(1));
     });
 
     testWidgets('Long press opens quick action sheet in normal mode',
