@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -7,7 +8,37 @@ import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/models.dart';
+import 'app_logger.dart';
+import 'pin_lock_service.dart';
 import 'timetable_service.dart';
+
+class BgSyncStatus {
+  final int lastRunAtMs;
+  final String lastResult;
+  final String lastError;
+
+  const BgSyncStatus({
+    required this.lastRunAtMs,
+    required this.lastResult,
+    required this.lastError,
+  });
+
+  bool get hasRun => lastRunAtMs > 0 && lastResult != 'never';
+}
+
+class BgNotifiedKeys {
+  final Set<String> assignments;
+  final Set<String> assignmentDues;
+  final Set<String> grades;
+  final Set<String> attendance;
+
+  const BgNotifiedKeys({
+    this.assignments = const {},
+    this.assignmentDues = const {},
+    this.grades = const {},
+    this.attendance = const {},
+  });
+}
 
 class NotificationService {
   static final NotificationService instance = NotificationService._internal();
@@ -18,9 +49,29 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+  Future<void>? _initFuture;
+  Future<void> _classRescheduleChain = Future<void>.value();
+  Future<void> _deadlineRescheduleChain = Future<void>.value();
   late tz.Location _tashkent;
   void Function(String payload)? _onPayloadTap;
   String? _pendingLaunchPayload;
+
+  /// Deterministic non-colliding notification ID in `10000..59999`, disjoint
+  /// from scheduled class reminders (`1000..1199`), deadline reminders
+  /// (`2000..2299`), worker alerts (`3000..3999`), and tests (`9000..9099`).
+  static int stableAlertId(String key) {
+    var hash = 0x811C9DC5;
+    for (final unit in key.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    return 10000 + (hash % 50000);
+  }
+
+  static int maxClassRemindersFor({required bool isIos}) => isIos ? 30 : 200;
+
+  static int maxDeadlineRemindersFor({required bool isIos}) =>
+      isIos ? 30 : 298;
 
   void setOnPayloadTap(void Function(String payload) handler) {
     _onPayloadTap = handler;
@@ -41,8 +92,16 @@ class NotificationService {
     }
   }
 
-  Future<void> init() async {
-    if (_initialized) return;
+  Future<void> init() {
+    if (_initialized) return Future<void>.value();
+    final existing = _initFuture;
+    if (existing != null) return existing;
+    final future = _initImpl();
+    _initFuture = future;
+    return future;
+  }
+
+  Future<void> _initImpl() async {
     try {
       tz_data.initializeTimeZones();
       _tashkent = tz.getLocation('Asia/Tashkent');
@@ -68,21 +127,31 @@ class NotificationService {
         _dispatchPayload(launchDetails?.notificationResponse?.payload);
       }
 
+      _initialized = true;
+
       if (!kIsWeb && Platform.isIOS) {
         final iosPlugin = _plugin.resolvePlatformSpecificImplementation<
             IOSFlutterLocalNotificationsPlugin>();
-        await iosPlugin?.requestPermissions(
-          alert: true,
-          badge: true,
-          sound: true,
-        );
+        if (iosPlugin != null) {
+          unawaited(
+            iosPlugin.requestPermissions(
+              alert: true,
+              badge: true,
+              sound: true,
+            ),
+          );
+        }
       } else {
         final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
-        await androidPlugin?.requestNotificationsPermission();
+        if (androidPlugin != null) {
+          unawaited(androidPlugin.requestNotificationsPermission());
+        }
       }
-      _initialized = true;
-    } catch (_) {}
+    } catch (e) {
+      _initFuture = null;
+      AppLogger.instance.error('NOTIF', 'init failed', e);
+    }
   }
 
   Future<void> showGradeNotification({
@@ -187,6 +256,7 @@ class NotificationService {
       var canExact =
           await androidPlugin?.canScheduleExactNotifications() ?? false;
       if (!canExact && requestIfDenied) {
+        PinLockService.suppressNextResumeAutoLock();
         await androidPlugin?.requestExactAlarmsPermission();
         canExact =
             await androidPlugin?.canScheduleExactNotifications() ?? false;
@@ -279,12 +349,39 @@ class NotificationService {
           await _plugin.cancel(req.id);
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.instance.warn(
+        'NOTIF',
+        'Failed to cancel notifications in [$startInclusive, $endExclusive): $e',
+      );
+    }
+  }
+
+  Future<void> cancelAllScheduled() async {
+    if (!_initialized) await init();
+    await _cancelPendingInRange(1000, 1200);
+    await _cancelPendingInRange(2000, 2300);
   }
 
   // ── Offline Scheduled Class Reminders (Weekly, Asia/Tashkent) ──
 
   Future<void> rescheduleClassReminders({
+    required List<ScheduleEntry> groupEntries,
+    required bool enabled,
+    required int offsetMinutes,
+    required bool isRu,
+  }) {
+    final next = _classRescheduleChain.then((_) => _rescheduleClassRemindersImpl(
+          groupEntries: groupEntries,
+          enabled: enabled,
+          offsetMinutes: offsetMinutes,
+          isRu: isRu,
+        ));
+    _classRescheduleChain = next.catchError((_) {});
+    return next;
+  }
+
+  Future<void> _rescheduleClassRemindersImpl({
     required List<ScheduleEntry> groupEntries,
     required bool enabled,
     required int offsetMinutes,
@@ -307,10 +404,13 @@ class NotificationService {
     );
 
     final (scheduleMode, _) = await _resolveScheduleMode();
+    final isIos = !kIsWeb && Platform.isIOS;
+    final maxCount = maxClassRemindersFor(isIos: isIos);
     int nextId = 1000;
     final now = tz.TZDateTime.now(_tashkent);
 
     for (final e in groupEntries) {
+      if (nextId - 1000 >= maxCount) break;
       final parts = e.periodStart.split(':');
       if (parts.length != 2) continue;
       final hour = int.tryParse(parts[0]);
@@ -318,7 +418,7 @@ class NotificationService {
       if (hour == null || minute == null) continue;
 
       for (final dayCode in e.days) {
-        if (nextId >= 1200) break;
+        if (nextId - 1000 >= maxCount) break;
         final dayIdx = TimetableService.dayNames.indexOf(dayCode);
         if (dayIdx < 0) continue;
         final targetWeekday = dayIdx + 1; // 1 = Mon .. 5 = Fri
@@ -359,7 +459,12 @@ class NotificationService {
                 UILocalNotificationDateInterpretation.absoluteTime,
             matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
           );
-        } catch (_) {}
+        } catch (err) {
+          AppLogger.instance.warn(
+            'NOTIF',
+            'Failed to schedule class reminder for ${e.subject}: $err',
+          );
+        }
       }
     }
   }
@@ -367,6 +472,21 @@ class NotificationService {
   // ── Offline Scheduled Assignment Deadline Reminders (24h & 2h) ──
 
   Future<void> rescheduleDeadlineReminders({
+    required List<Assignment> assignments,
+    required bool enabled,
+    required bool isRu,
+  }) {
+    final next =
+        _deadlineRescheduleChain.then((_) => _rescheduleDeadlineRemindersImpl(
+              assignments: assignments,
+              enabled: enabled,
+              isRu: isRu,
+            ));
+    _deadlineRescheduleChain = next.catchError((_) {});
+    return next;
+  }
+
+  Future<void> _rescheduleDeadlineRemindersImpl({
     required List<Assignment> assignments,
     required bool enabled,
     required bool isRu,
@@ -388,6 +508,8 @@ class NotificationService {
     );
 
     final (scheduleMode, _) = await _resolveScheduleMode();
+    final isIos = !kIsWeb && Platform.isIOS;
+    final maxCount = maxDeadlineRemindersFor(isIos: isIos);
     final now = tz.TZDateTime.now(_tashkent);
     int nextId = 2000;
 
@@ -397,7 +519,7 @@ class NotificationService {
       ..sort((a, b) => a.dueTimestamp.compareTo(b.dueTimestamp));
 
     for (final a in pending) {
-      if (nextId >= 2298) break;
+      if (nextId - 2000 >= maxCount) break;
       final dueDt = tz.TZDateTime.fromMillisecondsSinceEpoch(
         _tashkent,
         a.dueTimestamp * 1000,
@@ -405,6 +527,7 @@ class NotificationService {
       if (!dueDt.isAfter(now)) continue;
 
       for (final hoursBefore in const [24, 2]) {
+        if (nextId - 2000 >= maxCount) break;
         final fireAt = dueDt.subtract(Duration(hours: hoursBefore));
         if (!fireAt.isAfter(now)) continue;
 
@@ -425,7 +548,12 @@ class NotificationService {
             uiLocalNotificationDateInterpretation:
                 UILocalNotificationDateInterpretation.absoluteTime,
           );
-        } catch (_) {}
+        } catch (err) {
+          AppLogger.instance.warn(
+            'NOTIF',
+            'Failed to schedule deadline reminder for ${a.name}: $err',
+          );
+        }
       }
     }
   }
@@ -448,6 +576,81 @@ class NotificationService {
       } else {
         await _bgChannel.invokeMethod('cancel');
       }
+    } catch (e) {
+      AppLogger.instance.warn('NOTIF', 'configureBackgroundSync failed: $e');
+    }
+  }
+
+  Future<BgSyncStatus?> getBackgroundSyncStatus() async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      final raw =
+          await _bgChannel.invokeMapMethod<String, dynamic>('getStatus');
+      if (raw == null) return null;
+      return BgSyncStatus(
+        lastRunAtMs: (raw['lastRunAtMs'] as num?)?.toInt() ?? 0,
+        lastResult: (raw['lastResult'] as String?) ?? 'never',
+        lastError: (raw['lastError'] as String?) ?? '',
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<BgNotifiedKeys> getBackgroundNotifiedKeys() async {
+    if (kIsWeb || !Platform.isAndroid) return const BgNotifiedKeys();
+    try {
+      final raw =
+          await _bgChannel.invokeMapMethod<String, dynamic>('getNotifiedKeys');
+      if (raw == null) return const BgNotifiedKeys();
+      Set<String> readSet(String k) {
+        final v = raw[k];
+        if (v is List) return v.map((e) => e.toString()).toSet();
+        return const {};
+      }
+
+      return BgNotifiedKeys(
+        assignments: readSet('assignments'),
+        assignmentDues: readSet('assignmentDues'),
+        grades: readSet('grades'),
+        attendance: readSet('attendance'),
+      );
+    } catch (_) {
+      return const BgNotifiedKeys();
+    }
+  }
+
+  Future<void> clearBackgroundSyncState() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _bgChannel.invokeMethod('clearState');
     } catch (_) {}
+  }
+
+  Future<bool?> isIgnoringBatteryOptimizations() async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      return await _bgChannel
+          .invokeMethod<bool>('isIgnoringBatteryOptimizations');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> openBatteryOptimizationSettings() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    PinLockService.suppressNextResumeAutoLock();
+    try {
+      final ok = await _bgChannel
+              .invokeMethod<bool>('openBatteryOptimizationSettings') ??
+          false;
+      if (!ok) {
+        PinLockService.clearResumeAutoLockSuppression();
+      }
+      return ok;
+    } catch (_) {
+      PinLockService.clearResumeAutoLockSuppression();
+      return false;
+    }
   }
 }

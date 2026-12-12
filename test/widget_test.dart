@@ -636,8 +636,9 @@ void main() {
     expect(find.textContaining('ID:'), findsNothing);
     expect(find.textContaining('Sirazetdinov'), findsOneWidget);
     expect(find.text('Prof. Kim Dong-Hyun'), findsOneWidget);
-    expect(find.textContaining('B201'), findsOneWidget);
-    expect(find.text('3.96'), findsOneWidget);
+    expect(find.textContaining('B201'), findsAtLeastNWidgets(1));
+    expect(find.text('NEXT CLASS'), findsOneWidget);
+    expect(find.text('3.96'), findsNothing);
     expect(find.text('3.960000'), findsNothing);
     expect(find.text('Syllabus'), findsAtLeastNWidgets(1));
   });
@@ -1186,7 +1187,7 @@ void main() {
   });
 
   testWidgets(
-      'Cross-navigation: Courses GPA -> INS tab & Timetable -> CourseDetail',
+      'Cross-navigation: Courses Next Class -> Timetable tab & Timetable -> CourseDetail',
       (tester) async {
     final app = FakeAppState();
     await tester.pumpWidget(_wrap(app, const CoursesScreen()));
@@ -1194,7 +1195,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('courses_glance_card')));
     await tester.pumpAndSettle();
-    expect(app.activeTabIndex, 3);
+    expect(app.activeTabIndex, 2);
 
     await tester.pumpWidget(_wrap(app, const TimetableScreen()));
     await tester.pumpAndSettle();
@@ -1202,6 +1203,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Course Detail'), findsOneWidget);
     expect(find.text('Data Structures & Algorithms'), findsOneWidget);
+  });
+
+  testWidgets(
+      'CoursesScreen Next Class card shows countdown, next day, RU copy, and empty group fallback',
+      (tester) async {
+    final app = FakeAppState();
+
+    // 1. Today's upcoming class (Mon 10:40 -> Operating Systems at 11:00 in A304)
+    await tester.pumpWidget(
+      _wrap(
+        app,
+        CoursesScreen(nowOverride: DateTime(2026, 3, 2, 10, 40)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('NEXT CLASS'), findsOneWidget);
+    expect(find.text('Operating Systems'), findsOneWidget);
+    expect(find.text('11:00 · Room A304'), findsOneWidget);
+    expect(find.text('In 20 min'), findsOneWidget);
+    expect(find.text('CUMULATIVE GPA'), findsNothing);
+    expect(find.text('3.96'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('courses_glance_card')));
+    await tester.pumpAndSettle();
+    expect(app.activeTabIndex, 2);
+    expect(app.consumePendingTimetableDay(), 0);
+
+    // 2. Next-day class (Mon 15:00 -> Data Structure on Tue at 09:00)
+    await tester.pumpWidget(
+      _wrap(
+        app,
+        CoursesScreen(nowOverride: DateTime(2026, 3, 2, 15, 0)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Data Structure'), findsOneWidget);
+    expect(find.text('09:00 · Room B201'), findsOneWidget);
+    expect(find.text('Tue'), findsOneWidget);
+
+    // 3. Russian localization
+    app.settings = app.settings.copyWith(language: 'ru');
+    await tester.pumpWidget(
+      _wrap(
+        app,
+        CoursesScreen(nowOverride: DateTime(2026, 3, 2, 10, 40)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('СЛЕДУЮЩАЯ ПАРА'), findsOneWidget);
+    expect(find.text('11:00 · Ауд. A304'), findsOneWidget);
+    expect(find.text('Через 20 мин'), findsOneWidget);
+
+    // 4. Fallback when no timetable group is selected
+    app.settings = app.settings.copyWith(language: 'en', timetableGroup: '');
+    app.openTab(0);
+    await tester.pumpWidget(_wrap(app, const CoursesScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Select group'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('courses_glance_card')));
+    await tester.pumpAndSettle();
+    expect(app.activeTabIndex, 2);
   });
 
   testWidgets('WidgetGalleryScreen & SettingsScreen v1.1.0 controls render',

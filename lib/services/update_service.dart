@@ -3,13 +3,30 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart' as shorebird;
 
 import '../models/models.dart';
+import 'pin_lock_service.dart';
 
 enum UpdateCheckStatus { available, patchReady, upToDate, unavailable, error }
 
 enum OtaPatchStatus { unavailable, upToDate, outdated, restartRequired, error }
+
+enum ApkInstallStatus { launched, permissionRequired, cancelled, failed }
+
+class ApkInstallResult {
+  final ApkInstallStatus status;
+  final String? apkPath;
+  final String? errorMessage;
+
+  const ApkInstallResult({
+    required this.status,
+    this.apkPath,
+    this.errorMessage,
+  });
+}
 
 class OtaPatchResult {
   final OtaPatchStatus status;
@@ -116,7 +133,7 @@ class ShorebirdOtaClient implements OtaPatchClient {
 /// and bridges native Android platform actions (app restart and home-screen
 /// widget updates/pinning).
 class UpdateService {
-  static const String currentVersion = '1.2.12';
+  static const String currentVersion = '1.3.0';
   static const String repoOwner = 'crewles';
   static const String repoName = 'inha-app';
   static const String latestReleaseApi =
@@ -311,6 +328,203 @@ class UpdateService {
         status: UpdateCheckStatus.error,
         errorMessage: e.toString(),
       );
+    }
+  }
+
+  static bool hasApkZipMagicBytes(List<int> bytes) {
+    return bytes.length >= 4 &&
+        bytes[0] == 0x50 &&
+        bytes[1] == 0x4B &&
+        bytes[2] == 0x03 &&
+        bytes[3] == 0x04;
+  }
+
+  Future<ApkInstallResult> downloadAndInstallApk({
+    required AppReleaseInfo release,
+    void Function(int received, int total)? onProgress,
+    CancelToken? cancelToken,
+    Future<Directory> Function()? cacheDirProvider,
+    Future<String> Function(String path)? installerOverride,
+    Future<bool> Function()? canInstallOverride,
+  }) async {
+    final apkUrl = release.apkUrl?.trim() ?? '';
+    if (apkUrl.isEmpty || !apkUrl.startsWith('https://')) {
+      return const ApkInstallResult(
+        status: ApkInstallStatus.failed,
+        errorMessage: 'Invalid APK URL',
+      );
+    }
+
+    final canInstall = canInstallOverride != null
+        ? await canInstallOverride()
+        : (installerOverride != null
+            ? true
+            : await canRequestPackageInstalls());
+    if (!canInstall) {
+      return const ApkInstallResult(
+        status: ApkInstallStatus.permissionRequired,
+      );
+    }
+
+    File? partFile;
+    try {
+      final baseCache = await (cacheDirProvider ?? getTemporaryDirectory)();
+      final updatesDir = Directory(p.join(baseCache.path, 'updates'));
+      if (!await updatesDir.exists()) {
+        await updatesDir.create(recursive: true);
+      } else {
+        await for (final entity in updatesDir.list(followLinks: false)) {
+          if (entity is File) {
+            final lower = p.basename(entity.path).toLowerCase();
+            if (lower.endsWith('.apk') || lower.endsWith('.part')) {
+              try {
+                await entity.delete();
+              } catch (_) {}
+            }
+          }
+        }
+      }
+
+      final rawName = (release.apkName ?? 'inha-app-update.apk').trim();
+      final safeBase = rawName
+          .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_')
+          .replaceAll(RegExp(r'^\.+'), '');
+      final fileName = safeBase.toLowerCase().endsWith('.apk')
+          ? safeBase
+          : '${safeBase.isEmpty ? "update" : safeBase}.apk';
+      final apkPath = p.join(updatesDir.path, fileName);
+      final partPath = '$apkPath.part';
+      partFile = File(partPath);
+
+      await _dio.download(
+        apkUrl,
+        partPath,
+        cancelToken: cancelToken,
+        onReceiveProgress: onProgress,
+        options: Options(
+          receiveTimeout: const Duration(minutes: 5),
+          responseType: ResponseType.stream,
+          headers: const {'Accept': '*/*'},
+          validateStatus: (s) => s != null && s >= 200 && s < 400,
+        ),
+      );
+
+      if (!await partFile.exists()) {
+        return const ApkInstallResult(
+          status: ApkInstallStatus.failed,
+          errorMessage: 'Downloaded file missing',
+        );
+      }
+      final length = await partFile.length();
+      if (length < 4) {
+        await partFile.delete();
+        return const ApkInstallResult(
+          status: ApkInstallStatus.failed,
+          errorMessage: 'Downloaded APK is empty',
+        );
+      }
+      final raf = await partFile.open();
+      final header = await raf.read(4);
+      await raf.close();
+      if (!hasApkZipMagicBytes(header)) {
+        await partFile.delete();
+        return const ApkInstallResult(
+          status: ApkInstallStatus.failed,
+          errorMessage: 'Downloaded file is not a valid APK archive',
+        );
+      }
+
+      final finalFile = await partFile.rename(apkPath);
+      final installer = installerOverride ?? installApk;
+      if (installerOverride == null) {
+        PinLockService.suppressNextResumeAutoLock();
+      }
+      final res = await installer(finalFile.path);
+      if (installerOverride == null && res != 'launched') {
+        PinLockService.clearResumeAutoLockSuppression();
+      }
+      if (res == 'launched') {
+        return ApkInstallResult(
+          status: ApkInstallStatus.launched,
+          apkPath: finalFile.path,
+        );
+      }
+      if (res == 'permission_required') {
+        return ApkInstallResult(
+          status: ApkInstallStatus.permissionRequired,
+          apkPath: finalFile.path,
+        );
+      }
+      try {
+        await finalFile.delete();
+      } catch (_) {}
+      return ApkInstallResult(
+        status: ApkInstallStatus.failed,
+        errorMessage: 'Installer returned $res',
+      );
+    } on DioException catch (e) {
+      if (partFile != null && await partFile.exists()) {
+        try {
+          await partFile.delete();
+        } catch (_) {}
+      }
+      if (CancelToken.isCancel(e)) {
+        return const ApkInstallResult(status: ApkInstallStatus.cancelled);
+      }
+      return ApkInstallResult(
+        status: ApkInstallStatus.failed,
+        errorMessage: e.message ?? e.toString(),
+      );
+    } catch (e) {
+      if (partFile != null && await partFile.exists()) {
+        try {
+          await partFile.delete();
+        } catch (_) {}
+      }
+      return ApkInstallResult(
+        status: ApkInstallStatus.failed,
+        errorMessage: e.toString(),
+      );
+    }
+  }
+
+  static Future<bool> canRequestPackageInstalls() async {
+    try {
+      final res =
+          await _platformChannel.invokeMethod<bool>('canRequestPackageInstalls');
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> openInstallPermissionSettings() async {
+    try {
+      final res = await _platformChannel
+          .invokeMethod<bool>('openInstallPermissionSettings');
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<String> installApk(String apkPath) async {
+    try {
+      final res = await _platformChannel
+          .invokeMethod<String>('installApk', {'path': apkPath});
+      return res ?? 'error';
+    } catch (_) {
+      return 'error';
+    }
+  }
+
+  static Future<int> cleanupCachedUpdates() async {
+    try {
+      final res =
+          await _platformChannel.invokeMethod<int>('cleanupCachedUpdates');
+      return res ?? 0;
+    } catch (_) {
+      return 0;
     }
   }
 

@@ -1,9 +1,9 @@
 # Inha App Update System
 
-This project uses a Play-Protect-friendly update delivery pipeline for Android:
+This project uses a two-tier update delivery pipeline for Android:
 
 1. **Shorebird OTA Code Push (`shorebird_code_push`)** — instant delivery of bug fixes, parser updates (`eClass`, `INS`, `EduPage`), UI tweaks, and translations **without downloading an APK**. Patches are fetched in the background on startup or update checks, after which the user sees a **"Quick Update Ready → Restart"** banner.
-2. **GitHub Releases APK Fallback** — used only for infrequent native releases (changes to Kotlin widgets, `AndroidManifest.xml`, native plugins, or the Flutter SDK version). Tapping **"Download & Install"** opens the release APK download link externally. `REQUEST_INSTALL_PACKAGES` is intentionally omitted so sideloaded APKs do not trigger Google Play Protect install blocks.
+2. **In-App GitHub Releases APK Downloader** — used for full native releases (changes to Kotlin widgets, `AndroidManifest.xml`, native plugins, or the Flutter SDK version). Tapping **"Download & Install"** downloads the release `.apk` into the app's private `updates/` cache with progress/cancel UI, verifies its ZIP/APK header, launches the system package installer via `FileProvider` (`REQUEST_INSTALL_PACKAGES`), and automatically deletes the `.apk` file right after install (`UpdateCleanupReceiver` on `MY_PACKAGE_REPLACED` and on next app startup). On iOS (or when a direct install fails), it falls back to opening the release URL in the browser.
 
 ---
 

@@ -117,6 +117,7 @@ class AppState extends ChangeNotifier {
 
   S get s => S(settings.language);
   bool get isLoggedIn => credentials != null;
+  UpdateService get updater => _updater;
 
   List<Course> get currentCourses {
     final current = courses.where((c) => c.isCurrent).toList();
@@ -422,6 +423,7 @@ class AppState extends ChangeNotifier {
 
     autoDetectTimetableGroupIfNeeded();
 
+    UpdateService.cleanupCachedUpdates().ignore();
     await NotificationService.instance.init();
     NotificationService.instance.setOnPayloadTap(handleNotificationPayload);
     await _rescheduleAllNotifications();
@@ -634,6 +636,8 @@ class AppState extends ChangeNotifier {
       await _deleteCustomAvatarFiles(dir);
     } catch (_) {}
     await AppLogger.instance.clear();
+    await NotificationService.instance.cancelAllScheduled();
+    await NotificationService.instance.clearBackgroundSyncState();
     await NotificationService.instance
         .configureBackgroundSync(enabled: false, intervalHours: 2);
     settings = settings.copyWith(
@@ -695,11 +699,7 @@ class AppState extends ChangeNotifier {
         courses = fetched;
         await _db.saveCourses(fetched);
       }
-      if (eclass.apiToken != null &&
-          eclass.apiToken != credentials?.eclassToken) {
-        credentials = credentials!.copyWith(eclassToken: eclass.apiToken);
-        await _db.saveCredentials(credentials!);
-      }
+      await _persistApiTokenIfChanged();
       await _updateLastSync();
       AppLogger.instance.info(
         'ECLASS',
@@ -727,13 +727,28 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _persistApiTokenIfChanged() async {
+    final token = eclass.apiToken;
+    if (credentials != null &&
+        token != null &&
+        token.isNotEmpty &&
+        token != credentials!.eclassToken) {
+      credentials = credentials!.copyWith(eclassToken: token);
+      await _db.saveCredentials(credentials!);
+    }
+  }
+
   Future<void> _notifyAssignmentUpdateEvents(
-    List<AssignmentUpdateEvent> events,
-  ) async {
+    List<AssignmentUpdateEvent> events, {
+    Set<String> bgNotifiedDues = const {},
+  }) async {
     for (final ev in events) {
       final a = ev.assignment;
+      final dueToken = '${a.id}::${a.dueTimestamp}';
+      final deadlineFresh =
+          ev.deadlineChanged && !bgNotifiedDues.contains(dueToken);
       final parts = <String>[];
-      if (ev.deadlineChanged) {
+      if (deadlineFresh) {
         parts.add(s.notifDeadlineMoved(a.due));
       }
       if (ev.feedbackChanged) {
@@ -741,7 +756,7 @@ class AppState extends ChangeNotifier {
       }
       if (parts.isEmpty) continue;
       await NotificationService.instance.showAssignmentUpdateNotification(
-        id: ('assign_upd::${a.id}').hashCode,
+        id: NotificationService.stableAlertId('assign_upd::${a.id}'),
         title: '${a.courseName} • ${a.name}',
         body: parts.join(' • '),
         payload: 'assignment::${a.id}',
@@ -788,6 +803,10 @@ class AppState extends ChangeNotifier {
       }
       await _db.saveCourseFiles(course.id, files);
 
+      await _persistApiTokenIfChanged();
+      final bgNotified =
+          await NotificationService.instance.getBackgroundNotifiedKeys();
+
       if (settings.notificationsEnabled && settings.notifyNewAssignments) {
         final newAssigns = NotificationDiff.diffNewAssignments(
           oldIds: oldIds,
@@ -795,8 +814,9 @@ class AppState extends ChangeNotifier {
           hiddenIds: hiddenAssignmentIds,
         );
         for (final a in newAssigns) {
+          if (bgNotified.assignments.contains(a.id)) continue;
           await NotificationService.instance.showNotification(
-            id: a.id.hashCode,
+            id: NotificationService.stableAlertId('new_assign::${a.id}'),
             title: course.name,
             body: '${a.name}${a.due.isNotEmpty ? ' • ${a.due}' : ''}',
             payload: 'assignment::${a.id}',
@@ -810,7 +830,10 @@ class AppState extends ChangeNotifier {
           fetched: assigns,
           hiddenIds: hiddenAssignmentIds,
         );
-        await _notifyAssignmentUpdateEvents(updateEvents);
+        await _notifyAssignmentUpdateEvents(
+          updateEvents,
+          bgNotifiedDues: bgNotified.assignmentDues,
+        );
       }
 
       if (settings.notificationsEnabled && settings.notifyGrades) {
@@ -819,9 +842,12 @@ class AppState extends ChangeNotifier {
           newGrades: grades,
         );
         for (final g in changedGrades) {
+          final bgKey =
+              '${course.id}::${g.name.trim().toLowerCase()}::${NotificationDiff.normalizeGradeValue(g.value)}';
+          if (bgNotified.grades.contains(bgKey)) continue;
           final key = '${g.itemType}::${g.category}::${g.name}';
           await NotificationService.instance.showGradeNotification(
-            id: ('${course.id}::$key').hashCode,
+            id: NotificationService.stableAlertId('${course.id}::$key'),
             title: '${course.name} • ${s.notifyGrades}',
             body: '${g.name}: ${g.value.trim()}',
             payload: 'course_grades::${course.id}',
@@ -835,21 +861,25 @@ class AppState extends ChangeNotifier {
           newData: attendance,
         );
         if (attEvent != null) {
-          final belowThreshold = attEvent.droppedBelowThreshold ||
-              (attEvent.isBelowThreshold && attEvent.absentDelta > 0);
-          await NotificationService.instance.showAttendanceNotification(
-            id: ('attendance::${course.id}').hashCode,
-            title: '${course.name} • ${s.notifyAttendanceShort}',
-            body: s.notifAttendanceSummary(
-              presentDelta: attEvent.presentDelta,
-              absentDelta: attEvent.absentDelta,
-              lateDelta: attEvent.lateDelta,
-              othersDelta: attEvent.othersDelta,
-              percentage: attEvent.attendance.percentage,
-              belowThreshold: belowThreshold,
-            ),
-            payload: 'course_attendance::${course.id}',
-          );
+          final attSig =
+              '${course.id}::${attEvent.attendance.attendanceCount}:${attEvent.attendance.absenceCount}:${attEvent.attendance.lateCount}:${attEvent.attendance.othersCount}';
+          if (!bgNotified.attendance.contains(attSig)) {
+            final belowThreshold = attEvent.droppedBelowThreshold ||
+                (attEvent.isBelowThreshold && attEvent.absentDelta > 0);
+            await NotificationService.instance.showAttendanceNotification(
+              id: NotificationService.stableAlertId('attendance::${course.id}'),
+              title: '${course.name} • ${s.notifyAttendanceShort}',
+              body: s.notifAttendanceSummary(
+                presentDelta: attEvent.presentDelta,
+                absentDelta: attEvent.absentDelta,
+                lateDelta: attEvent.lateDelta,
+                othersDelta: attEvent.othersDelta,
+                percentage: attEvent.attendance.percentage,
+                belowThreshold: belowThreshold,
+              ),
+              payload: 'course_attendance::${course.id}',
+            );
+          }
         }
       }
 
@@ -975,8 +1005,11 @@ class AppState extends ChangeNotifier {
       }
 
       allAssignments = await _db.getAssignments();
+      await _persistApiTokenIfChanged();
       AppLogger.instance
           .info('ECLASS', 'Synced ${allAssignments.length} assignments');
+      final bgNotified =
+          await NotificationService.instance.getBackgroundNotifiedKeys();
       if (settings.notificationsEnabled && settings.notifyNewAssignments) {
         final newAssigns = NotificationDiff.diffNewAssignments(
           oldIds: oldIds,
@@ -984,8 +1017,9 @@ class AppState extends ChangeNotifier {
           hiddenIds: hiddenAssignmentIds,
         );
         for (final a in newAssigns) {
+          if (bgNotified.assignments.contains(a.id)) continue;
           await NotificationService.instance.showNotification(
-            id: a.id.hashCode,
+            id: NotificationService.stableAlertId('new_assign::${a.id}'),
             title: a.courseName,
             body: '${a.name}${a.due.isNotEmpty ? ' • ${a.due}' : ''}',
             payload: 'assignment::${a.id}',
@@ -998,7 +1032,10 @@ class AppState extends ChangeNotifier {
           fetched: _currentSemesterAssignments,
           hiddenIds: hiddenAssignmentIds,
         );
-        await _notifyAssignmentUpdateEvents(updateEvents);
+        await _notifyAssignmentUpdateEvents(
+          updateEvents,
+          bgNotifiedDues: bgNotified.assignmentDues,
+        );
       }
       await _rescheduleDeadlineReminders();
       await _updateLastSync();
@@ -1144,7 +1181,7 @@ class AppState extends ChangeNotifier {
             final key = '${c.yearterm}::${c.courseNumber}::${c.title}';
             if (oldGradeMap[key] != g) {
               await NotificationService.instance.showGradeNotification(
-                id: ('ins::$key').hashCode,
+                id: NotificationService.stableAlertId('ins::$key'),
                 title: 'INS • ${s.notifyGrades}',
                 body: '${c.title.isNotEmpty ? c.title : c.courseNumber}: $g',
                 payload: 'tab::3',
@@ -1856,19 +1893,20 @@ class AppState extends ChangeNotifier {
       _backgroundedAt = null;
       return;
     }
+    final ts = now ?? DateTime.now();
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      if (PinLockService.isAutoLockSuppressed) return;
-      _backgroundedAt ??= (now ?? DateTime.now());
+      if (PinLockService.isAutoLockSuppressedAt(ts)) return;
+      _backgroundedAt ??= ts;
     } else if (state == AppLifecycleState.resumed) {
-      if (PinLockService.isAutoLockSuppressed) {
+      if (PinLockService.consumeResumeAutoLockSuppression(now: ts)) {
         _backgroundedAt = null;
         return;
       }
       final shouldLock = PinLockService.shouldLockOnResume(
         mode: settings.pinAutoLock,
         backgroundedAt: _backgroundedAt,
-        now: now ?? DateTime.now(),
+        now: ts,
       );
       _backgroundedAt = null;
       if (shouldLock && !isAppLocked) {
@@ -1985,6 +2023,8 @@ class AppState extends ChangeNotifier {
       await UpdateService.refreshHomeWidgets();
     }
   }
+
+  Future<void> rescheduleAllNotifications() => _rescheduleAllNotifications();
 
   Future<void> _rescheduleAllNotifications() async {
     await _rescheduleClassReminders();

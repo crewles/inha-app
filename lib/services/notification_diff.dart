@@ -39,6 +39,20 @@ class AttendanceUpdateEvent {
 class NotificationDiff {
   const NotificationDiff._();
 
+  static final RegExp _decimalNumberRe = RegExp(r'^\d+\.\d+$');
+  static final RegExp _trailingZerosRe = RegExp(r'0+$');
+  static final RegExp _trailingDotRe = RegExp(r'\.$');
+
+  /// Matches `EclassSyncWorker.normalizeGradeValue` so foreground grade
+  /// deduplication compares the same canonical string as Android WorkManager.
+  static String normalizeGradeValue(String raw) {
+    final s = raw.trim();
+    if (!s.contains('.') || !_decimalNumberRe.hasMatch(s)) return s;
+    return s
+        .replaceFirst(_trailingZerosRe, '')
+        .replaceFirst(_trailingDotRe, '');
+  }
+
   static List<Assignment> diffNewAssignments({
     required Set<String> oldIds,
     required List<Assignment> fetched,

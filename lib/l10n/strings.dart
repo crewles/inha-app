@@ -63,9 +63,6 @@ class S {
   String get welcomeBack => isRu ? 'С возвращением' : 'Welcome back';
   String helloUser(String name) => isRu ? 'Привет, $name' : 'Hello, $name';
   String yearLabel(String yr) => isRu ? '$yr курс' : 'Year $yr';
-  String get cumulativeGpaCaps => isRu ? 'ОБЩИЙ GPA (INS)' : 'CUMULATIVE GPA';
-  String get coursesSummaryLabel => isRu ? 'АКТИВНЫЕ КУРСЫ' : 'ACTIVE COURSES';
-  String activeCoursesCount(int n) => isRu ? '$n активн.' : '$n Active';
   String tasksDueCount(int n) {
     if (!isRu) return n == 1 ? '1 task due' : '$n tasks due';
     final mod100 = n % 100;
@@ -666,6 +663,29 @@ class S {
   String get delayedTestInexactToast => isRu
       ? 'Разрешите «Будильники и напоминания» в настройках, иначе система задержит тест'
       : 'Allow exact alarms in Android settings so 10s test fires on time';
+  String get notifPermissionWarningTitle =>
+      isRu ? 'Уведомления заблокированы системой' : 'Notifications Blocked by System';
+  String get notifPermissionWarningSub => isRu
+      ? 'Разрешите уведомления для приложения, чтобы получать пуши о парах, дедлайнах и оценках.'
+      : 'Allow system notifications to receive alerts for classes, deadlines, and grades.';
+  String get exactAlarmsTitle =>
+      isRu ? 'Точные будильники' : 'Exact Alarms';
+  String get exactAlarmsGranted => isRu ? 'Точно' : 'Exact';
+  String get exactAlarmsDenied => isRu ? 'С задержкой' : 'Inexact';
+  String get exactAlarmsWarningTitle => isRu
+      ? 'Напоминания о парах и дедлайнах могут приходить с задержкой'
+      : 'Class & Deadline Alerts May Be Delayed';
+  String get exactAlarmsWarningSub => isRu
+      ? 'На Android 14+ нужно разрешение «Будильники и напоминания», чтобы пуши приходили точно в минуту.'
+      : 'Allow "Alarms & reminders" in Android settings so reminders fire on time.';
+  String get bgSyncStatusLabel =>
+      isRu ? 'Фоновая синхронизация' : 'Background Sync';
+  String get bgSyncNeverRun => isRu ? 'Ещё не запускалась' : 'Not run yet';
+  String get bgSyncStatusOk => isRu ? 'Успешно' : 'Healthy';
+  String get bgSyncStatusRetry => isRu ? 'Повтор после сбоя' : 'Retrying';
+  String get bgSyncStatusError => isRu ? 'Ошибка сети' : 'Network error';
+  String bgSyncLastRunLabel(String ago) =>
+      isRu ? 'Последний запуск: $ago' : 'Last run: $ago';
 
   // GPA Calculator & Simulator (Stitch)
   String get gpaCalculatorTitle => isRu ? 'Калькулятор GPA' : 'GPA Calculator';
@@ -795,8 +815,16 @@ class S {
   String get updateCheckFailedToast =>
       isRu ? 'Не удалось проверить обновления' : 'Failed to check for updates';
   String get installPermissionPrompt => isRu
-      ? 'Разрешите установку из этого источника и нажмите снова'
-      : 'Allow app installs from this source and tap Install again';
+      ? 'Разрешите установку из этого источника и вернитесь в приложение'
+      : 'Allow app installs from this source and return to the app';
+  String get cancelDownloadBtn => isRu ? 'Отмена' : 'Cancel';
+  String get apkAutoCleanupHint => isRu
+      ? 'APK удалится автоматически после установки'
+      : 'APK is deleted automatically after install';
+  String get apkInvalidFileError => isRu
+      ? 'Скачанный файл повреждён или не является APK'
+      : 'Downloaded file is corrupted or not an APK';
+  String get retryInstallBtn => isRu ? 'Установить' : 'Install now';
 
   // Android Home Screen Widgets (Stitch #11)
   String get homeWidgetsTitle =>
@@ -1414,10 +1442,17 @@ class S {
     return '$n черновиков';
   }
 
+  String roomLabel(String room) {
+    final trimmed = room.trim();
+    if (trimmed.isEmpty) return '';
+    final lower = trimmed.toLowerCase();
+    if (lower.startsWith('room ') || lower.startsWith('ауд')) return trimmed;
+    return isRu ? 'Ауд. $trimmed' : 'Room $trimmed';
+  }
+
   String get openCourseHint => isRu ? 'Открыть курс' : 'Open course';
-  String get openInsHint => isRu ? 'Открыть раздел INS' : 'Open INS tab';
-  String get openAssignmentsHint =>
-      isRu ? 'Открыть раздел Задания' : 'Open Assignments tab';
+  String get openTimetableHint =>
+      isRu ? 'Открыть расписание' : 'Open Timetable tab';
   String get offlineBannerTitle => isRu ? 'Офлайн-режим' : 'Offline mode';
   String get offlineBannerSubtitle =>
       isRu ? 'Показаны сохранённые данные' : 'Showing cached data';
@@ -1708,4 +1743,10 @@ class S {
   String pinDotsSemantics(int entered, int total) => isRu
       ? 'Введено $entered из $total цифр'
       : '$entered of $total digits entered';
+
+  String get batteryOptTitle =>
+      isRu ? 'Оптимизация батареи' : 'Battery Optimization';
+  String get batteryOptUnrestricted =>
+      isRu ? 'Без ограничений' : 'Unrestricted';
+  String get batteryOptConfigure => isRu ? 'Настроить' : 'Configure';
 }

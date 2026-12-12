@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -329,12 +332,12 @@ void main() {
         (tester) async {
       final app = _TestAppState();
       const release = AppReleaseInfo(
-        version: '1.3.0',
-        tagName: 'v1.3.0',
-        title: 'Inha App v1.3.0',
+        version: '1.4.0',
+        tagName: 'v1.4.0',
+        title: 'Inha App v1.4.0',
         notes: 'Faster timetable sync',
-        htmlUrl: 'https://github.com/crewles/inha-app/releases/tag/v1.3.0',
-        apkUrl: 'https://github.com/crewles/inha-app/releases/download/v1.3.0/app.apk',
+        htmlUrl: 'https://github.com/crewles/inha-app/releases/tag/v1.4.0',
+        apkUrl: 'https://github.com/crewles/inha-app/releases/download/v1.4.0/app.apk',
         apkName: 'app.apk',
         apkSize: 15 * 1024 * 1024,
       );
@@ -359,7 +362,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Update Available'), findsOneWidget);
-      expect(find.text('v1.3.0'), findsOneWidget);
+      expect(find.text('v1.4.0'), findsOneWidget);
       expect(find.text('Faster timetable sync'), findsOneWidget);
       expect(find.text('Download & Install'), findsOneWidget);
     });
@@ -379,6 +382,169 @@ void main() {
 
       expect(find.text('api.github.com • api.shorebird.dev'), findsOneWidget);
       expect(find.text('Updates'), findsOneWidget);
+    });
+  });
+
+  group('UpdateService in-app APK downloader', () {
+    test('hasApkZipMagicBytes accepts PK header and rejects HTML/short data',
+        () {
+      expect(UpdateService.hasApkZipMagicBytes([0x50, 0x4B, 0x03, 0x04]),
+          isTrue);
+      expect(UpdateService.hasApkZipMagicBytes([0x3C, 0x68, 0x74, 0x6D]),
+          isFalse);
+      expect(UpdateService.hasApkZipMagicBytes([0x50, 0x4B]), isFalse);
+    });
+
+    test('downloads valid APK, reports progress, and invokes installer',
+        () async {
+      final tempDir = await Directory.systemTemp.createTemp('inha_upd_ok_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final apkBytes = Uint8List.fromList([0x50, 0x4B, 0x03, 0x04, 1, 2, 3, 4]);
+      final dio = Dio();
+      RequestOptions? capturedOptions;
+      dio.httpClientAdapter = _StubHttpAdapter((options) async {
+        capturedOptions = options;
+        return ResponseBody.fromBytes(
+          apkBytes,
+          200,
+          headers: {
+            Headers.contentLengthHeader: ['${apkBytes.length}'],
+          },
+        );
+      });
+      final svc = UpdateService(dio: dio, otaClient: _FakeOtaClient());
+      String? installedPath;
+      final progressEvents = <int>[];
+
+      final res = await svc.downloadAndInstallApk(
+        release: const AppReleaseInfo(
+          version: '1.3.0',
+          tagName: 'v1.3.0',
+          title: 'v1.3.0',
+          notes: '',
+          htmlUrl: 'https://github.com/crewles/inha-app/releases/tag/v1.3.0',
+          apkUrl:
+              'https://github.com/crewles/inha-app/releases/download/v1.3.0/app.apk',
+          apkName: 'app.apk',
+          apkSize: 8,
+        ),
+        cacheDirProvider: () async => tempDir,
+        onProgress: (r, _) => progressEvents.add(r),
+        installerOverride: (path) async {
+          installedPath = path;
+          return 'launched';
+        },
+      );
+
+      expect(res.status, ApkInstallStatus.launched);
+      expect(capturedOptions?.headers['Accept'], '*/*');
+      expect(capturedOptions?.responseType, ResponseType.stream);
+      expect(installedPath, isNotNull);
+      expect(File(installedPath!).existsSync(), isTrue);
+      expect(progressEvents, isNotEmpty);
+    });
+
+    test('returns permissionRequired before downloading when install permission denied',
+        () async {
+      var httpCalls = 0;
+      final dio = Dio();
+      dio.httpClientAdapter = _StubHttpAdapter((_) async {
+        httpCalls++;
+        return ResponseBody.fromBytes(const <int>[], 200);
+      });
+      final svc = UpdateService(dio: dio, otaClient: _FakeOtaClient());
+
+      final res = await svc.downloadAndInstallApk(
+        release: const AppReleaseInfo(
+          version: '1.3.0',
+          tagName: 'v1.3.0',
+          title: 'v1.3.0',
+          notes: '',
+          htmlUrl: 'https://github.com/crewles/inha-app/releases/tag/v1.3.0',
+          apkUrl:
+              'https://github.com/crewles/inha-app/releases/download/v1.3.0/app.apk',
+          apkName: 'app.apk',
+        ),
+        canInstallOverride: () async => false,
+      );
+
+      expect(res.status, ApkInstallStatus.permissionRequired);
+      expect(res.apkPath, isNull);
+      expect(httpCalls, 0);
+    });
+
+    test('returns permissionRequired and preserves APK for retry', () async {
+      final tempDir = await Directory.systemTemp.createTemp('inha_upd_perm_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final apkBytes = Uint8List.fromList([0x50, 0x4B, 0x03, 0x04, 9, 8]);
+      final dio = Dio();
+      dio.httpClientAdapter = _StubHttpAdapter(
+        (_) async => ResponseBody.fromBytes(apkBytes, 200),
+      );
+      final svc = UpdateService(dio: dio, otaClient: _FakeOtaClient());
+
+      final res = await svc.downloadAndInstallApk(
+        release: const AppReleaseInfo(
+          version: '1.3.0',
+          tagName: 'v1.3.0',
+          title: 'v1.3.0',
+          notes: '',
+          htmlUrl: 'https://github.com/crewles/inha-app/releases/tag/v1.3.0',
+          apkUrl:
+              'https://github.com/crewles/inha-app/releases/download/v1.3.0/app.apk',
+          apkName: 'app.apk',
+        ),
+        cacheDirProvider: () async => tempDir,
+        installerOverride: (_) async => 'permission_required',
+      );
+
+      expect(res.status, ApkInstallStatus.permissionRequired);
+      expect(res.apkPath, isNotNull);
+      expect(File(res.apkPath!).existsSync(), isTrue);
+    });
+
+    test('rejects corrupted non-APK payload and deletes part file', () async {
+      final tempDir = await Directory.systemTemp.createTemp('inha_upd_bad_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final dio = Dio();
+      dio.httpClientAdapter = _StubHttpAdapter(
+        (_) async => ResponseBody.fromString('<html>404</html>', 200),
+      );
+      final svc = UpdateService(dio: dio, otaClient: _FakeOtaClient());
+
+      final res = await svc.downloadAndInstallApk(
+        release: const AppReleaseInfo(
+          version: '1.3.0',
+          tagName: 'v1.3.0',
+          title: 'v1.3.0',
+          notes: '',
+          htmlUrl: 'https://github.com/crewles/inha-app/releases/tag/v1.3.0',
+          apkUrl:
+              'https://github.com/crewles/inha-app/releases/download/v1.3.0/app.apk',
+          apkName: 'app.apk',
+        ),
+        cacheDirProvider: () async => tempDir,
+        installerOverride: (_) async => 'launched',
+      );
+
+      expect(res.status, ApkInstallStatus.failed);
+      final updatesDir = Directory('${tempDir.path}${Platform.pathSeparator}updates');
+      expect(updatesDir.listSync(), isEmpty);
     });
   });
 }

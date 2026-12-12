@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
+import '../../services/timetable_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/app_haptics.dart';
 import '../widgets/expressive_sheets.dart';
@@ -12,7 +13,9 @@ import 'document_scanner_screen.dart';
 import 'syllabus_screen.dart';
 
 class CoursesScreen extends StatelessWidget {
-  const CoursesScreen({super.key});
+  final DateTime? nowOverride;
+
+  const CoursesScreen({super.key, this.nowOverride});
 
   String _courseBadgeCode(Course course) {
     final codeMatch =
@@ -55,13 +58,11 @@ class CoursesScreen extends StatelessWidget {
         ? ''
         : formatPersonName(studentName.split(RegExp(r'\s+')).first);
     final gradeYear = (app.insData?.studentInfo['grade_year'] ?? '').trim();
-    final insGpa = formatGpa(app.insData?.gpaInfo['gpa'] ?? '');
-
-    final visibleIds = visible.map((c) => c.id).toSet();
     final activeAssigns = app.activeAssignments;
-    final totalPending = activeAssigns
-        .where((a) => visibleIds.contains(a.courseId) && !a.isSubmitted)
-        .length;
+    final nextLesson = TimetableService.findNextLesson(
+      app.effectiveTimetableEntries,
+      nowOverride: nowOverride,
+    );
 
     return Scaffold(
       appBar: ExpressiveAppBar(
@@ -290,16 +291,14 @@ class CoursesScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
             ],
-            if (insGpa.isNotEmpty || visible.isNotEmpty) ...[
-              _buildGlanceCard(
+            if (nextLesson != null || visible.isNotEmpty) ...[
+              _buildNextClassCard(
                 context: context,
                 app: app,
                 cs: cs,
                 tt: tt,
                 s: s,
-                insGpa: insGpa,
-                courseCount: visible.length,
-                totalPending: totalPending,
+                nextLesson: nextLesson,
               ),
               const SizedBox(height: 16),
             ],
@@ -376,80 +375,127 @@ class CoursesScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildGlanceCard({
+  Widget _buildNextClassCard({
     required BuildContext context,
     required AppState app,
     required ColorScheme cs,
     required TextTheme tt,
     required dynamic s,
-    required String insGpa,
-    required int courseCount,
-    required int totalPending,
+    required (ScheduleEntry, String, int?)? nextLesson,
   }) {
-    final hasGpa = insGpa.isNotEmpty;
-    final numericGpa = double.tryParse(insGpa) != null;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final pill = ExpressivePill(
-      label: hasGpa
-          ? s.activeCoursesCount(courseCount)
-          : (totalPending > 0
-              ? s.tasksDueCount(totalPending)
-              : s.allCaughtUp),
-      backgroundColor: (!hasGpa && totalPending > 0)
-          ? cs.errorContainer
-          : cs.surfaceContainerHigh,
-      foregroundColor: (!hasGpa && totalPending > 0)
-          ? cs.onErrorContainer
-          : cs.onSurfaceVariant,
-    );
+    final String title;
+    final String subtitle;
+    final String? badge;
+    final int? targetDayIdx;
 
-    final metricColumn = MergeSemantics(
+    if (nextLesson != null) {
+      final (entry, dayCode, minsUntil) = nextLesson;
+      title = entry.subject;
+      final room = entry.classrooms
+          .map(TimetableService.cleanClassroomName)
+          .where((r) => r.isNotEmpty)
+          .join(', ');
+      final roomText = room.isNotEmpty ? s.roomLabel(room) as String : '';
+      subtitle = [
+        if (entry.periodStart.isNotEmpty) entry.periodStart,
+        if (roomText.isNotEmpty) roomText,
+      ].join(' · ');
+
+      final dayIdx = TimetableService.dayNames.indexOf(dayCode);
+      targetDayIdx = dayIdx >= 0 ? dayIdx : null;
+
+      if (minsUntil != null) {
+        final raw = s.formatCountdown(minsUntil < 1 ? 1 : minsUntil) as String;
+        badge = raw.isEmpty ? raw : raw[0].toUpperCase() + raw.substring(1);
+      } else {
+        badge = dayIdx >= 0 ? s.dayLabels[dayIdx] as String : dayCode;
+      }
+    } else {
+      final hasSchedule = app.settings.timetableGroup.trim().isNotEmpty ||
+          app.hasTimetableCustomizations;
+      title = hasSchedule ? s.widgetNoUpcoming : s.selectGroup;
+      subtitle = '';
+      badge = null;
+      targetDayIdx = null;
+    }
+
+    final pill = badge == null
+        ? null
+        : ExpressivePill(
+            label: badge,
+            backgroundColor: cs.primaryFixed,
+            foregroundColor: cs.onPrimaryFixedVariant,
+            fontWeight: FontWeight.w700,
+          );
+
+    final infoColumn = MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            hasGpa ? s.cumulativeGpaCaps : s.coursesSummaryLabel,
+            (s.nextLesson as String).toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: tt.labelSmall?.copyWith(
               color: cs.onSurfaceVariant,
               letterSpacing: 0.6,
             ),
           ),
           const SizedBox(height: 2),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 4,
-            children: [
-              Text(
-                hasGpa ? insGpa : '$courseCount',
-                style: tt.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (hasGpa && numericGpa)
-                Text(
-                  '/ 4.50',
-                  style: tt.labelMedium?.copyWith(
-                    color: cs.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-            ],
+          Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: tt.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
+          if (subtitle.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: textScale > 1.3 ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+              style: tt.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+
+    final iconBox = ExcludeSemantics(
+      child: SquircleIcon(
+        size: 44,
+        radius: 14,
+        iconSize: 22,
+        icon: Icons.schedule_rounded,
+        backgroundColor: cs.primaryFixed,
+        iconColor: cs.onPrimaryFixedVariant,
+      ),
+    );
+
+    final chevron = ExcludeSemantics(
+      child: Icon(
+        Icons.chevron_right_rounded,
+        size: 18,
+        color: cs.onSurfaceVariant,
       ),
     );
 
     return Semantics(
       container: true,
       button: true,
-      hint: hasGpa ? s.openInsHint : s.openAssignmentsHint,
+      hint: s.openTimetableHint,
       child: ExpressiveCard(
         key: const ValueKey('courses_glance_card'),
         borderRadius: 24,
         padding: const EdgeInsets.all(16),
         onTap: () {
           AppHaptics.light();
-          app.openTab(hasGpa ? 3 : 1);
+          app.openTab(2, timetableDay: targetDayIdx);
         },
         child: textScale > 1.3
             ? Column(
@@ -457,62 +503,32 @@ class CoursesScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      ExcludeSemantics(
-                        child: SquircleIcon(
-                          size: 44,
-                          radius: 14,
-                          iconSize: 22,
-                          icon: hasGpa
-                              ? Icons.auto_graph_rounded
-                              : Icons.school_rounded,
-                          backgroundColor: cs.primaryFixed,
-                          iconColor: cs.onPrimaryFixed,
-                        ),
-                      ),
+                      iconBox,
                       const SizedBox(width: 14),
-                      Expanded(child: metricColumn),
-                      ExcludeSemantics(
-                        child: Icon(
-                          Icons.chevron_right_rounded,
-                          size: 18,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
+                      Expanded(child: infoColumn),
+                      chevron,
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  pill,
+                  if (pill != null) ...[
+                    const SizedBox(height: 10),
+                    pill,
+                  ],
                 ],
               )
             : Row(
                 children: [
-                  ExcludeSemantics(
-                    child: SquircleIcon(
-                      size: 44,
-                      radius: 14,
-                      iconSize: 22,
-                      icon: hasGpa
-                          ? Icons.auto_graph_rounded
-                          : Icons.school_rounded,
-                      backgroundColor: cs.primaryFixed,
-                      iconColor: cs.onPrimaryFixed,
-                    ),
-                  ),
+                  iconBox,
                   const SizedBox(width: 14),
-                  Expanded(child: metricColumn),
-                  const SizedBox(width: 8),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 140),
-                    child: pill,
-                  ),
-                  const SizedBox(width: 4),
-                  ExcludeSemantics(
-                    child: Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: cs.onSurfaceVariant,
+                  Expanded(child: infoColumn),
+                  if (pill != null) ...[
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 120),
+                      child: pill,
                     ),
-                  ),
+                  ],
+                  const SizedBox(width: 4),
+                  chevron,
                 ],
               ),
       ),

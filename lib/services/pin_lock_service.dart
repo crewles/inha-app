@@ -28,10 +28,44 @@ class PinLockService {
   static final RegExp _pinRegex = RegExp(r'^\d{4}$');
 
   static int _suppressionDepth = 0;
+  static DateTime? _suppressUntil;
 
   /// Whether external OS flows (file picker / document scanner) are currently
   /// suppressing resume auto-lock.
-  static bool get isAutoLockSuppressed => _suppressionDepth > 0;
+  static bool get isAutoLockSuppressed =>
+      isAutoLockSuppressedAt(DateTime.now());
+
+  /// Time-parameterized variant of [isAutoLockSuppressed].
+  static bool isAutoLockSuppressedAt(DateTime now) =>
+      _suppressionDepth > 0 ||
+      (_suppressUntil != null && !now.isAfter(_suppressUntil!));
+
+  /// Suppresses auto-lock for a single upcoming background->resume cycle
+  /// (up to [maxWindow]) when launching fire-and-forget OS intents such as
+  /// permission settings or the system package installer.
+  static void suppressNextResumeAutoLock({
+    Duration maxWindow = const Duration(seconds: 30),
+    DateTime? now,
+  }) {
+    _suppressUntil = (now ?? DateTime.now()).add(maxWindow);
+  }
+
+  /// Clears any pending one-shot suppression window (for example, if launching
+  /// an external OS intent failed immediately).
+  static void clearResumeAutoLockSuppression() {
+    _suppressUntil = null;
+  }
+
+  /// Checks whether resume auto-lock is currently suppressed and consumes any
+  /// pending one-shot window from [suppressNextResumeAutoLock].
+  static bool consumeResumeAutoLockSuppression({DateTime? now}) {
+    final ts = now ?? DateTime.now();
+    if (_suppressionDepth > 0) return true;
+    final until = _suppressUntil;
+    if (until == null) return false;
+    _suppressUntil = null;
+    return !ts.isAfter(until);
+  }
 
   /// Runs [action] while suppressing resume-based auto-lock so returning from
   /// native file pickers or document scanners does not trigger an unwanted lock.
@@ -46,9 +80,10 @@ class PinLockService {
     }
   }
 
-  /// Resets suppression depth for deterministic tests.
+  /// Resets suppression state for deterministic tests.
   static void resetSuppressionForTest() {
     _suppressionDepth = 0;
+    _suppressUntil = null;
   }
 
   /// Validates that [pin] consists of exactly 4 ASCII digits.

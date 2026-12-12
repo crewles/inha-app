@@ -144,19 +144,20 @@ class _FakePinAppState extends AppState {
       fakeBackgroundedAt = null;
       return;
     }
+    final ts = now ?? DateTime.now();
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      if (PinLockService.isAutoLockSuppressed) return;
-      fakeBackgroundedAt ??= (now ?? DateTime.now());
+      if (PinLockService.isAutoLockSuppressedAt(ts)) return;
+      fakeBackgroundedAt ??= ts;
     } else if (state == AppLifecycleState.resumed) {
-      if (PinLockService.isAutoLockSuppressed) {
+      if (PinLockService.consumeResumeAutoLockSuppression(now: ts)) {
         fakeBackgroundedAt = null;
         return;
       }
       final shouldLock = PinLockService.shouldLockOnResume(
         mode: settings.pinAutoLock,
         backgroundedAt: fakeBackgroundedAt,
-        now: now ?? DateTime.now(),
+        now: ts,
       );
       fakeBackgroundedAt = null;
       if (shouldLock && !isAppLocked) {
@@ -342,6 +343,60 @@ void main() {
         app.handleAppLifecycleState(AppLifecycleState.resumed);
       });
       expect(app.isAppLocked, isFalse);
+    });
+
+    test('suppressNextResumeAutoLock waives one cycle then locks, and expires after window',
+        () {
+      final t1 = DateTime(2026, 12, 11, 14, 0, 0);
+      final app = _FakePinAppState(
+        autoLock: PinLockService.autoLockImmediate,
+        initialPin: '1357',
+      );
+
+      PinLockService.suppressNextResumeAutoLock(now: t1);
+      app.handleAppLifecycleState(AppLifecycleState.paused, now: t1);
+      app.handleAppLifecycleState(
+        AppLifecycleState.resumed,
+        now: t1.add(const Duration(seconds: 20)),
+      );
+      expect(app.isAppLocked, isFalse);
+
+      // Suppression was consumed on first resume; next pause->resume must lock.
+      app.handleAppLifecycleState(
+        AppLifecycleState.paused,
+        now: t1.add(const Duration(seconds: 30)),
+      );
+      app.handleAppLifecycleState(
+        AppLifecycleState.resumed,
+        now: t1.add(const Duration(seconds: 31)),
+      );
+      expect(app.isAppLocked, isTrue);
+
+      // Expired window also locks on resume.
+      final app2 = _FakePinAppState(
+        autoLock: PinLockService.autoLockImmediate,
+        initialPin: '1357',
+      );
+      PinLockService.suppressNextResumeAutoLock(
+        maxWindow: const Duration(seconds: 15),
+        now: t1,
+      );
+      // Paused outside window, resumed outside window -> locks.
+      app2.handleAppLifecycleState(
+        AppLifecycleState.paused,
+        now: t1.add(const Duration(seconds: 20)),
+      );
+      app2.handleAppLifecycleState(
+        AppLifecycleState.resumed,
+        now: t1.add(const Duration(seconds: 25)),
+      );
+      expect(app2.isAppLocked, isTrue);
+
+      // Explicit clear cancels suppression immediately before any pause/resume.
+      PinLockService.suppressNextResumeAutoLock(now: t1);
+      expect(PinLockService.isAutoLockSuppressedAt(t1), isTrue);
+      PinLockService.clearResumeAutoLockSuppression();
+      expect(PinLockService.isAutoLockSuppressedAt(t1), isFalse);
     });
   });
 

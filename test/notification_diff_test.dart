@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inhahub/models/models.dart';
 import 'package:inhahub/services/notification_diff.dart';
+import 'package:inhahub/services/notification_service.dart';
 
 void main() {
   group('AppSettings notification helpers', () {
@@ -225,6 +226,16 @@ void main() {
       expect(changed.single.value, '18.5');
     });
 
+    test('normalizeGradeValue matches Kotlin worker canonical formatting', () {
+      expect(NotificationDiff.normalizeGradeValue('18.00'), '18');
+      expect(NotificationDiff.normalizeGradeValue('18.50'), '18.5');
+      expect(NotificationDiff.normalizeGradeValue('0.00'), '0');
+      expect(NotificationDiff.normalizeGradeValue(' 20 '), '20');
+      expect(NotificationDiff.normalizeGradeValue('95.0%'), '95.0%');
+      expect(NotificationDiff.normalizeGradeValue('-'), '-');
+      expect(NotificationDiff.normalizeGradeValue('18.25'), '18.25');
+    });
+
     test('diffAttendance detects new marks, status flips, and <80% threshold',
         () {
       const oldAtt = AttendanceData(
@@ -304,6 +315,37 @@ void main() {
       expect(event.changedRecords.length, 2);
       expect(event.droppedBelowThreshold, isTrue);
       expect(event.isBelowThreshold, isTrue);
+    });
+  });
+
+  group('NotificationService ID & quota helpers', () {
+    test('stableAlertId is deterministic and disjoint from reserved ranges',
+        () {
+      final samples = [
+        'new_assign::101::1',
+        'assign_upd::101::2',
+        '101::item::Midterm::P1',
+        'attendance::101',
+        'ins::2026-1::CSE301::Algorithms',
+      ];
+      for (final s in samples) {
+        final id1 = NotificationService.stableAlertId(s);
+        final id2 = NotificationService.stableAlertId(s);
+        expect(id1, id2);
+        expect(id1, inInclusiveRange(10000, 59999));
+      }
+      expect(
+        NotificationService.stableAlertId('a'),
+        isNot(NotificationService.stableAlertId('b')),
+      );
+    });
+
+    test('iOS scheduled notification caps stay under 64 total limit', () {
+      final iosTotal = NotificationService.maxClassRemindersFor(isIos: true) +
+          NotificationService.maxDeadlineRemindersFor(isIos: true);
+      expect(iosTotal, lessThanOrEqualTo(64));
+      expect(NotificationService.maxClassRemindersFor(isIos: false), 200);
+      expect(NotificationService.maxDeadlineRemindersFor(isIos: false), 298);
     });
   });
 }

@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -7,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/strings.dart';
 import '../../models/models.dart';
 import '../../services/notification_service.dart';
+import '../../services/pin_lock_service.dart';
 import '../../services/timetable_service.dart';
 import '../../services/update_service.dart';
 import '../../state/app_state.dart';
@@ -423,23 +428,152 @@ class _UpdateAvailableSheetBody extends StatefulWidget {
       _UpdateAvailableSheetBodyState();
 }
 
-class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody> {
+class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody>
+    with WidgetsBindingObserver {
   String? _error;
+  bool _downloading = false;
+  int _receivedBytes = 0;
+  int _totalBytes = 0;
+  CancelToken? _cancelToken;
+  String? _pendingApkPath;
+  bool _waitingForPermission = false;
+  bool _installFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _cancelToken?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _waitingForPermission) {
+      if (_pendingApkPath != null) {
+        _retryPendingInstall();
+      } else {
+        _resumeDownloadAfterPermission();
+      }
+    }
+  }
+
+  Future<void> _resumeDownloadAfterPermission() async {
+    final canInstall = await UpdateService.canRequestPackageInstalls();
+    if (!canInstall || !mounted) return;
+    setState(() {
+      _waitingForPermission = false;
+      _error = null;
+    });
+    await _downloadAndInstall();
+  }
+
+  Future<void> _retryPendingInstall() async {
+    final path = _pendingApkPath;
+    if (path == null) return;
+    final canInstall = await UpdateService.canRequestPackageInstalls();
+    if (!canInstall || !mounted) return;
+    _waitingForPermission = false;
+    PinLockService.suppressNextResumeAutoLock();
+    final res = await UpdateService.installApk(path);
+    if (!mounted) return;
+    if (res == 'launched') {
+      Navigator.pop(context);
+    } else {
+      setState(() {
+        _installFailed = true;
+        _error = context.read<AppState>().s.installFailedFallback;
+      });
+    }
+  }
 
   Future<void> _downloadAndInstall() async {
     AppHaptics.medium();
-    final url = widget.release.apkUrl ?? widget.release.htmlUrl;
-    try {
-      await launchUrl(
-        Uri.parse(url),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!mounted) return;
-      Navigator.pop(context);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = e.toString());
+    final app = context.read<AppState>();
+    final s = app.s;
+    final rel = widget.release;
+    final isAndroid = !kIsWeb && Platform.isAndroid;
+
+    if (!isAndroid || rel.apkUrl == null) {
+      final url = rel.apkUrl ?? rel.htmlUrl;
+      try {
+        await launchUrl(
+          Uri.parse(url),
+          mode: LaunchMode.externalApplication,
+        );
+        if (!mounted) return;
+        Navigator.pop(context);
+      } catch (e) {
+        if (mounted) {
+          setState(() => _error = e.toString());
+        }
       }
+      return;
+    }
+
+    if (_pendingApkPath != null) {
+      final canInstall = await UpdateService.canRequestPackageInstalls();
+      if (!canInstall) {
+        _waitingForPermission = true;
+        PinLockService.suppressNextResumeAutoLock();
+        await UpdateService.openInstallPermissionSettings();
+        return;
+      }
+      await _retryPendingInstall();
+      return;
+    }
+
+    final token = CancelToken();
+    setState(() {
+      _downloading = true;
+      _receivedBytes = 0;
+      _totalBytes = rel.apkSize;
+      _error = null;
+      _installFailed = false;
+      _cancelToken = token;
+    });
+
+    final result = await app.updater.downloadAndInstallApk(
+      release: rel,
+      cancelToken: token,
+      onProgress: (received, total) {
+        if (!mounted) return;
+        setState(() {
+          _receivedBytes = received;
+          if (total > 0) _totalBytes = total;
+        });
+      },
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _downloading = false;
+      _cancelToken = null;
+    });
+
+    switch (result.status) {
+      case ApkInstallStatus.launched:
+        Navigator.pop(context);
+      case ApkInstallStatus.permissionRequired:
+        setState(() {
+          _pendingApkPath = result.apkPath;
+          _waitingForPermission = true;
+          _error = s.installPermissionPrompt;
+        });
+        PinLockService.suppressNextResumeAutoLock();
+        await UpdateService.openInstallPermissionSettings();
+      case ApkInstallStatus.cancelled:
+        break;
+      case ApkInstallStatus.failed:
+        setState(() {
+          _installFailed = true;
+          _error = s.installFailedFallback;
+        });
     }
   }
 
@@ -554,15 +688,93 @@ class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody> {
                 ),
               ),
             ),
+            if (_downloading) ...[
+              const SizedBox(height: 14),
+              Builder(
+                builder: (_) {
+                  final total = _totalBytes > 0 ? _totalBytes : rel.apkSize;
+                  final progress = total > 0
+                      ? (_receivedBytes / total).clamp(0.0, 1.0)
+                      : null;
+                  final pct = progress != null ? (progress * 100).round() : 0;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 8,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            total > 0
+                                ? s.downloadingUpdatePct(pct)
+                                : s.installingUpdateLabel,
+                            style: tt.labelMedium?.copyWith(
+                              color: cs.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (total > 0)
+                            Text(
+                              '${formatFileSize(_receivedBytes)} / ${formatFileSize(total)}',
+                              style: tt.labelSmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        s.apkAutoCleanupHint,
+                        style: tt.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 10),
               Text(
                 _error!,
-                style: tt.bodySmall?.copyWith(color: cs.error),
+                style: tt.bodySmall?.copyWith(
+                  color: (_pendingApkPath != null || _waitingForPermission) &&
+                          !_installFailed
+                      ? cs.primary
+                      : cs.error,
+                ),
               ),
             ],
             const SizedBox(height: 18),
-            if (rel.apkUrl != null) ...[
+            if (_downloading) ...[
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    AppHaptics.selection();
+                    _cancelToken?.cancel();
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const ExcludeSemantics(
+                    child: Icon(Icons.close_rounded, size: 18),
+                  ),
+                  label: Text(s.cancelDownloadBtn),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ] else if (rel.apkUrl != null) ...[
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
                 child: FilledButton.icon(
@@ -574,16 +786,50 @@ class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody> {
                     foregroundColor: cs.onPrimary,
                     shape: const StadiumBorder(),
                   ),
-                  icon: const ExcludeSemantics(
-                    child: Icon(Icons.download_rounded, size: 20),
+                  icon: ExcludeSemantics(
+                    child: Icon(
+                      _pendingApkPath != null
+                          ? Icons.install_mobile_rounded
+                          : Icons.download_rounded,
+                      size: 20,
+                    ),
                   ),
                   label: Text(
-                    s.downloadAndInstallBtn,
+                    _pendingApkPath != null
+                        ? s.retryInstallBtn
+                        : s.downloadAndInstallBtn,
                     textAlign: TextAlign.center,
                     style: tt.titleSmall?.copyWith(
                       color: cs.onPrimary,
                       fontWeight: FontWeight.w700,
                     ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (_installFailed && rel.apkUrl != null) ...[
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: FilledButton.tonalIcon(
+                  onPressed: () {
+                    AppHaptics.selection();
+                    launchUrl(
+                      Uri.parse(rel.apkUrl!),
+                      mode: LaunchMode.externalApplication,
+                    );
+                  },
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const ExcludeSemantics(
+                    child: Icon(Icons.open_in_browser_rounded, size: 18),
+                  ),
+                  label: Text(
+                    s.fallbackBrowserBtn,
+                    textAlign: TextAlign.center,
                   ),
                 ),
               ),
@@ -644,32 +890,84 @@ class _NotificationDiagnosticsSheetBody extends StatefulWidget {
 }
 
 class _NotificationDiagnosticsSheetBodyState
-    extends State<_NotificationDiagnosticsSheetBody> {
+    extends State<_NotificationDiagnosticsSheetBody>
+    with WidgetsBindingObserver {
   bool? _granted;
+  bool? _exactAlarmsGranted;
+  bool? _batteryUnrestricted;
+  BgSyncStatus? _bgSyncStatus;
   List<PendingNotificationRequest> _pending = const [];
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _reload();
   }
 
-  Future<void> _reload() async {
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _reload(rescheduleIfExactJustGranted: true);
+    }
+  }
+
+  Future<void> _reload({bool rescheduleIfExactJustGranted = false}) async {
+    final prevExact = _exactAlarmsGranted;
     try {
       final ok = await NotificationService.instance.areNotificationsEnabled();
       final pending =
           await NotificationService.instance.getPendingNotifications();
-      if (mounted) {
-        setState(() {
-          _granted = ok;
-          _pending = pending;
-          _loading = false;
-        });
+      bool? exact;
+      bool? batteryUnrestricted;
+      BgSyncStatus? bgStatus;
+      if (!kIsWeb && Platform.isAndroid) {
+        try {
+          exact = await NotificationService.instance.canScheduleExactAlarms();
+        } catch (_) {}
+        try {
+          batteryUnrestricted = await NotificationService.instance
+              .isIgnoringBatteryOptimizations();
+        } catch (_) {}
+        try {
+          bgStatus =
+              await NotificationService.instance.getBackgroundSyncStatus();
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _granted = ok;
+        _exactAlarmsGranted = exact;
+        _batteryUnrestricted = batteryUnrestricted;
+        _bgSyncStatus = bgStatus;
+        _pending = pending;
+        _loading = false;
+      });
+      if (rescheduleIfExactJustGranted && prevExact == false && exact == true) {
+        await context.read<AppState>().rescheduleAllNotifications();
+        if (mounted) _reload();
       }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String _formatBgSyncAgo(dynamic s, int tsMs) {
+    if (tsMs <= 0) return s.bgSyncNeverRun as String;
+    final diff = DateTime.now().millisecondsSinceEpoch - tsMs;
+    if (diff < 60000) return s.justNow as String;
+    final mins = diff ~/ 60000;
+    if (mins < 60) return s.minutesAgo(mins) as String;
+    final hours = mins ~/ 60;
+    if (hours < 24) return s.hoursAgo(hours) as String;
+    return s.daysAgo(hours ~/ 24) as String;
   }
 
   Future<void> _sendInstantTest(bool isRu) async {
@@ -773,6 +1071,7 @@ class _NotificationDiagnosticsSheetBodyState
                       onTap: _granted == false
                           ? () async {
                               AppHaptics.selection();
+                              PinLockService.suppressNextResumeAutoLock();
                               await NotificationService.instance
                                   .requestPermission();
                               await _reload();
@@ -782,6 +1081,150 @@ class _NotificationDiagnosticsSheetBodyState
                 ],
               ),
               const SizedBox(height: 14),
+              if (!kIsWeb &&
+                  Platform.isAndroid &&
+                  (_exactAlarmsGranted != null ||
+                      _bgSyncStatus != null ||
+                      _batteryUnrestricted != null)) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_exactAlarmsGranted != null)
+                        Row(
+                          children: [
+                            ExcludeSemantics(
+                              child: Icon(
+                                _exactAlarmsGranted == true
+                                    ? Icons.alarm_on_rounded
+                                    : Icons.alarm_off_rounded,
+                                size: 18,
+                                color: _exactAlarmsGranted == true
+                                    ? cs.primary
+                                    : cs.error,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                s.exactAlarmsTitle,
+                                style: tt.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            ExpressivePill(
+                              label: _exactAlarmsGranted == true
+                                  ? s.exactAlarmsGranted
+                                  : s.grantPermissionBtn,
+                              backgroundColor: _exactAlarmsGranted == true
+                                  ? cs.secondaryFixed
+                                  : cs.errorContainer,
+                              foregroundColor: _exactAlarmsGranted == true
+                                  ? cs.onSecondaryFixed
+                                  : cs.onErrorContainer,
+                              fontWeight: FontWeight.w700,
+                              onTap: _exactAlarmsGranted == false
+                                  ? () async {
+                                      AppHaptics.selection();
+                                      PinLockService
+                                          .suppressNextResumeAutoLock();
+                                      await NotificationService.instance
+                                          .requestExactAlarmPermission();
+                                      await _reload(
+                                          rescheduleIfExactJustGranted: true);
+                                    }
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      if (_exactAlarmsGranted != null && _bgSyncStatus != null)
+                        const SizedBox(height: 8),
+                      if (_bgSyncStatus != null)
+                        Row(
+                          children: [
+                            ExcludeSemantics(
+                              child: Icon(
+                                Icons.sync_rounded,
+                                size: 18,
+                                color: cs.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${s.bgSyncStatusLabel}: ${_bgSyncStatus!.hasRun ? "${switch (_bgSyncStatus!.lastResult) {
+                                    "ok" => s.bgSyncStatusOk,
+                                    "retry" => s.bgSyncStatusRetry,
+                                    "error" => s.bgSyncStatusError,
+                                    _ => _bgSyncStatus!.lastResult,
+                                  }} (${_formatBgSyncAgo(s, _bgSyncStatus!.lastRunAtMs)})" : s.bgSyncNeverRun}',
+                                style: tt.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      if ((_exactAlarmsGranted != null ||
+                              _bgSyncStatus != null) &&
+                          _batteryUnrestricted != null)
+                        const SizedBox(height: 8),
+                      if (_batteryUnrestricted != null)
+                        Row(
+                          children: [
+                            ExcludeSemantics(
+                              child: Icon(
+                                _batteryUnrestricted == true
+                                    ? Icons.battery_std_rounded
+                                    : Icons.battery_saver_rounded,
+                                size: 18,
+                                color: _batteryUnrestricted == true
+                                    ? cs.primary
+                                    : cs.tertiary,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                s.batteryOptTitle,
+                                style: tt.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            ExpressivePill(
+                              label: _batteryUnrestricted == true
+                                  ? s.batteryOptUnrestricted
+                                  : s.batteryOptConfigure,
+                              backgroundColor: _batteryUnrestricted == true
+                                  ? cs.secondaryFixed
+                                  : cs.tertiaryFixed,
+                              foregroundColor: _batteryUnrestricted == true
+                                  ? cs.onSecondaryFixed
+                                  : cs.onTertiaryFixed,
+                              fontWeight: FontWeight.w700,
+                              onTap: _batteryUnrestricted == false
+                                  ? () async {
+                                      AppHaptics.selection();
+                                      await NotificationService.instance
+                                          .openBatteryOptimizationSettings();
+                                      await _reload();
+                                    }
+                                  : null,
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               Row(
                 children: [
                   Expanded(

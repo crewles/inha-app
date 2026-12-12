@@ -5,16 +5,101 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
+import '../../services/notification_service.dart';
+import '../../services/pin_lock_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/app_haptics.dart';
 import '../widgets/expressive_sheets.dart';
 import '../widgets/expressive_widgets.dart';
 
-class NotificationSettingsScreen extends StatelessWidget {
+class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
 
+  @override
+  State<NotificationSettingsScreen> createState() =>
+      _NotificationSettingsScreenState();
+}
+
+class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
+    with WidgetsBindingObserver {
   static const List<int> _classLeadMinutes = [5, 10, 15, 30, 60];
   static const List<int> _syncIntervalsMinutes = [30, 60, 120, 240];
+
+  bool? _notifGranted;
+  bool? _exactAlarmsGranted;
+  BgSyncStatus? _bgSyncStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _loadDiagnostics();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadDiagnostics(rescheduleIfExactJustGranted: true);
+    }
+  }
+
+  Future<void> _loadDiagnostics({
+    bool rescheduleIfExactJustGranted = false,
+  }) async {
+    final prevExact = _exactAlarmsGranted;
+    bool? notif;
+    bool? exact;
+    BgSyncStatus? bgStatus;
+    try {
+      notif = await NotificationService.instance.areNotificationsEnabled();
+    } catch (_) {}
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        exact = await NotificationService.instance.canScheduleExactAlarms();
+      } catch (_) {}
+      try {
+        bgStatus = await NotificationService.instance.getBackgroundSyncStatus();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _notifGranted = notif;
+      _exactAlarmsGranted = exact;
+      _bgSyncStatus = bgStatus;
+    });
+    if (rescheduleIfExactJustGranted && prevExact == false && exact == true) {
+      await context.read<AppState>().rescheduleAllNotifications();
+    }
+  }
+
+  String _formatRelativeTime(dynamic s, int timestampMs) {
+    if (timestampMs <= 0) return s.bgSyncNeverRun as String;
+    final diff = DateTime.now().millisecondsSinceEpoch - timestampMs;
+    if (diff < 60000) return s.justNow as String;
+    final mins = diff ~/ 60000;
+    if (mins < 60) return s.minutesAgo(mins) as String;
+    final hours = mins ~/ 60;
+    if (hours < 24) return s.hoursAgo(hours) as String;
+    return s.daysAgo(hours ~/ 24) as String;
+  }
+
+  String _formatBgSyncSummary(dynamic s, BgSyncStatus? status) {
+    if (status == null || !status.hasRun) return s.bgSyncNeverRun as String;
+    final label = switch (status.lastResult) {
+      'ok' => s.bgSyncStatusOk as String,
+      'retry' => s.bgSyncStatusRetry as String,
+      'error' => s.bgSyncStatusError as String,
+      _ => status.lastResult,
+    };
+    final rel = _formatRelativeTime(s, status.lastRunAtMs);
+    return '$label • ${s.bgSyncLastRunLabel(rel)}';
+  }
 
   int _normalizeSyncInterval(int minutes) {
     if (_syncIntervalsMinutes.contains(minutes)) return minutes;
@@ -45,6 +130,51 @@ class NotificationSettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
+          if (masterOn && _notifGranted == false) ...[
+            _buildPermissionBanner(
+              key: const ValueKey('notif_permission_warning_banner'),
+              icon: Icons.notifications_off_rounded,
+              title: s.notifPermissionWarningTitle,
+              subtitle: s.notifPermissionWarningSub,
+              bg: cs.errorContainer,
+              fg: cs.onErrorContainer,
+              btnBg: cs.error,
+              btnFg: cs.onError,
+              btnLabel: s.grantPermissionBtn,
+              onPressed: () async {
+                AppHaptics.selection();
+                PinLockService.suppressNextResumeAutoLock();
+                await NotificationService.instance.requestPermission();
+                await _loadDiagnostics();
+              },
+              tt: tt,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (!isIos &&
+              masterOn &&
+              (settings.notifyTimetable || settings.notifyAssignments) &&
+              _exactAlarmsGranted == false) ...[
+            _buildPermissionBanner(
+              key: const ValueKey('exact_alarm_warning_banner'),
+              icon: Icons.alarm_off_rounded,
+              title: s.exactAlarmsWarningTitle,
+              subtitle: s.exactAlarmsWarningSub,
+              bg: cs.tertiaryFixed,
+              fg: cs.onTertiaryFixed,
+              btnBg: cs.tertiary,
+              btnFg: cs.onTertiary,
+              btnLabel: s.grantPermissionBtn,
+              onPressed: () async {
+                AppHaptics.selection();
+                PinLockService.suppressNextResumeAutoLock();
+                await NotificationService.instance.requestExactAlarmPermission();
+                await _loadDiagnostics(rescheduleIfExactJustGranted: true);
+              },
+              tt: tt,
+            ),
+            const SizedBox(height: 12),
+          ],
           ExpressiveCard(
             borderRadius: 24,
             padding: const EdgeInsets.all(16),
@@ -62,11 +192,16 @@ class NotificationSettingsScreen extends StatelessWidget {
                   : s.notificationsMasterOffSub,
               value: masterOn,
               enabled: true,
-              onChanged: (v) {
+              onChanged: (v) async {
                 AppHaptics.selection();
-                app.updateSettings(
+                await app.updateSettings(
                   settings.copyWith(notificationsEnabled: v),
                 );
+                if (v && _notifGranted == false) {
+                  PinLockService.suppressNextResumeAutoLock();
+                  await NotificationService.instance.requestPermission();
+                  await _loadDiagnostics();
+                }
               },
               cs: cs,
               tt: tt,
@@ -127,11 +262,18 @@ class NotificationSettingsScreen extends StatelessWidget {
                   value: settings.notifyAssignments,
                   enabled: masterOn,
                   onChanged: masterOn
-                      ? (v) {
+                      ? (v) async {
                           AppHaptics.selection();
-                          app.updateSettings(
+                          await app.updateSettings(
                             settings.copyWith(notifyAssignments: v),
                           );
+                          if (v && !isIos && _exactAlarmsGranted == false) {
+                            PinLockService.suppressNextResumeAutoLock();
+                            await NotificationService.instance
+                                .requestExactAlarmPermission();
+                            await _loadDiagnostics(
+                                rescheduleIfExactJustGranted: true);
+                          }
                         }
                       : null,
                   cs: cs,
@@ -207,11 +349,18 @@ class NotificationSettingsScreen extends StatelessWidget {
                   value: settings.notifyTimetable,
                   enabled: masterOn,
                   onChanged: masterOn
-                      ? (v) {
+                      ? (v) async {
                           AppHaptics.selection();
-                          app.updateSettings(
+                          await app.updateSettings(
                             settings.copyWith(notifyTimetable: v),
                           );
+                          if (v && !isIos && _exactAlarmsGranted == false) {
+                            PinLockService.suppressNextResumeAutoLock();
+                            await NotificationService.instance
+                                .requestExactAlarmPermission();
+                            await _loadDiagnostics(
+                                rescheduleIfExactJustGranted: true);
+                          }
                         }
                       : null,
                   cs: cs,
@@ -463,7 +612,9 @@ class NotificationSettingsScreen extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  s.testNotificationsSub,
+                                  !isIos && _bgSyncStatus != null
+                                      ? _formatBgSyncSummary(s, _bgSyncStatus)
+                                      : s.testNotificationsSub,
                                   style: tt.bodySmall?.copyWith(
                                     color: cs.onSurfaceVariant,
                                   ),
@@ -485,6 +636,74 @@ class NotificationSettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPermissionBanner({
+    required Key key,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color bg,
+    required Color fg,
+    required Color btnBg,
+    required Color btnFg,
+    required String btnLabel,
+    required VoidCallback onPressed,
+    required TextTheme tt,
+  }) {
+    return ExpressiveCard(
+      key: key,
+      borderRadius: 22,
+      color: bg,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(child: Icon(icon, color: fg, size: 22)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: tt.titleSmall?.copyWith(
+                        color: fg,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: tt.bodySmall?.copyWith(color: fg),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: onPressed,
+              style: FilledButton.styleFrom(
+                backgroundColor: btnBg,
+                foregroundColor: btnFg,
+                minimumSize: const Size(48, 48),
+                shape: const StadiumBorder(),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              ),
+              child: Text(btnLabel),
             ),
           ),
         ],
