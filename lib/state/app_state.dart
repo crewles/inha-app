@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -86,6 +87,7 @@ class AppState extends ChangeNotifier {
   int pinLockedUntilMs = 0;
   DateTime? _backgroundedAt;
   String? _pendingNotificationPayload;
+  bool batteryOptPromptPending = false;
 
   bool get isPinConfigured => _pinHash.isNotEmpty && settings.pinEnabled;
 
@@ -447,6 +449,7 @@ class AppState extends ChangeNotifier {
       if (insData == null) {
         syncIns(silent: true);
       }
+      checkBatteryOptimizationPrompt().ignore();
     }
     if (timetableEntries.isEmpty) {
       syncTimetable(silent: true);
@@ -491,6 +494,7 @@ class AppState extends ChangeNotifier {
     syncPrivateFiles(silent: true);
     syncTimetable(silent: true);
     syncIns(silent: true);
+    checkBatteryOptimizationPrompt().ignore();
     return true;
   }
 
@@ -1923,6 +1927,9 @@ class AppState extends ChangeNotifier {
     settings = updated;
     AppHaptics.enabled = updated.hapticsEnabled;
     await _db.saveSetting('theme_mode', updated.themeMode);
+    if (prev.themeMode != updated.themeMode) {
+      await UpdateService.refreshHomeWidgets();
+    }
     await _db.saveSetting('dynamic_color', updated.dynamicColor.toString());
     await _db.saveSetting('language', updated.language);
     await _db.saveSetting('hide_submitted', updated.hideSubmitted.toString());
@@ -2025,6 +2032,28 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> rescheduleAllNotifications() => _rescheduleAllNotifications();
+
+  Future<void> checkBatteryOptimizationPrompt() async {
+    if (kIsWeb || !Platform.isAndroid || !isLoggedIn) return;
+    final shown = await _db.getSetting('battery_opt_prompt_shown');
+    if (shown == 'true') return;
+    final unrestricted =
+        await NotificationService.instance.isIgnoringBatteryOptimizations();
+    if (unrestricted == true) {
+      await _db.saveSetting('battery_opt_prompt_shown', 'true');
+      return;
+    }
+    if (unrestricted == false) {
+      batteryOptPromptPending = true;
+      notifyListeners();
+    }
+  }
+
+  Future<void> markBatteryOptimizationPromptShown() async {
+    batteryOptPromptPending = false;
+    await _db.saveSetting('battery_opt_prompt_shown', 'true');
+    notifyListeners();
+  }
 
   Future<void> _rescheduleAllNotifications() async {
     await _rescheduleClassReminders();

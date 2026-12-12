@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../services/app_logger.dart';
 import '../../state/app_state.dart';
 import '../widgets/app_haptics.dart';
+import '../widgets/expressive_sheets.dart';
 import 'assignments_screen.dart';
 import 'courses_screen.dart';
 import 'ins_screen.dart';
@@ -11,8 +12,15 @@ import 'logs_screen.dart';
 import 'settings_screen.dart';
 import 'timetable_screen.dart';
 
-class HomeShell extends StatelessWidget {
+class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  bool _batteryPromptOpened = false;
 
   static const _pages = <Widget>[
     CoursesScreen(),
@@ -29,6 +37,17 @@ class HomeShell extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final index = app.activeTabIndex.clamp(0, _pages.length - 1);
+
+    if (app.batteryOptPromptPending &&
+        !app.isAppLocked &&
+        !_batteryPromptOpened) {
+      _batteryPromptOpened = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        app.markBatteryOptimizationPromptShown();
+        showBatteryOptimizationPromptSheet(context);
+      });
+    }
 
     final labelScale =
         (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, 1.3);

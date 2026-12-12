@@ -868,6 +868,115 @@ class _UpdateAvailableSheetBodyState extends State<_UpdateAvailableSheetBody>
   }
 }
 
+Future<void> showBatteryOptimizationPromptSheet(BuildContext context) async {
+  final s = context.read<AppState>().s;
+  final cs = Theme.of(context).colorScheme;
+  final tt = Theme.of(context).textTheme;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    shape: _sheetShape,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                ExcludeSemantics(
+                  child: SquircleIcon(
+                    size: 46,
+                    radius: 15,
+                    iconSize: 24,
+                    icon: Icons.battery_saver_rounded,
+                    backgroundColor: cs.primaryFixed,
+                    iconColor: cs.onPrimaryFixed,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      s.batteryOptPromptTitle,
+                      style: tt.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Text(
+                s.batteryOptPromptBody,
+                style: tt.bodyMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  height: 1.45,
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: FilledButton.icon(
+                onPressed: () {
+                  AppHaptics.medium();
+                  Navigator.pop(ctx);
+                  NotificationService.instance
+                      .openBatteryOptimizationSettings();
+                },
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                  backgroundColor: cs.primary,
+                  foregroundColor: cs.onPrimary,
+                  shape: const StadiumBorder(),
+                ),
+                icon: const ExcludeSemantics(
+                  child: Icon(Icons.tune_rounded, size: 18),
+                ),
+                label: Text(
+                  s.batteryOptConfigure,
+                  style: tt.titleSmall?.copyWith(
+                    color: cs.onPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: TextButton(
+                onPressed: () {
+                  AppHaptics.selection();
+                  Navigator.pop(ctx);
+                },
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(s.batteryOptPromptLaterBtn),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 Future<void> showNotificationDiagnosticsSheet(
   BuildContext context,
   AppState app,

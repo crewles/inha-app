@@ -1221,7 +1221,9 @@ void main() {
 
     expect(find.text('NEXT CLASS'), findsOneWidget);
     expect(find.text('Operating Systems'), findsOneWidget);
-    expect(find.text('11:00 · Room A304'), findsOneWidget);
+    expect(find.textContaining('11:00', findRichText: true), findsAtLeastNWidgets(1));
+    expect(find.textContaining('A304', findRichText: true), findsAtLeastNWidgets(1));
+    expect(find.byIcon(Icons.meeting_room_outlined), findsAtLeastNWidgets(1));
     expect(find.text('In 20 min'), findsOneWidget);
     expect(find.text('CUMULATIVE GPA'), findsNothing);
     expect(find.text('3.96'), findsNothing);
@@ -1241,7 +1243,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Data Structure'), findsOneWidget);
-    expect(find.text('09:00 · Room B201'), findsOneWidget);
+    expect(find.textContaining('09:00', findRichText: true), findsAtLeastNWidgets(1));
+    expect(find.textContaining('B201', findRichText: true), findsAtLeastNWidgets(1));
     expect(find.text('Tue'), findsOneWidget);
 
     // 3. Russian localization
@@ -1255,7 +1258,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('СЛЕДУЮЩАЯ ПАРА'), findsOneWidget);
-    expect(find.text('11:00 · Ауд. A304'), findsOneWidget);
+    expect(find.textContaining('11:00', findRichText: true), findsAtLeastNWidgets(1));
+    expect(find.textContaining('A304', findRichText: true), findsAtLeastNWidgets(1));
+    expect(find.byIcon(Icons.meeting_room_outlined), findsAtLeastNWidgets(1));
     expect(find.text('Через 20 мин'), findsOneWidget);
 
     // 4. Fallback when no timetable group is selected
@@ -1277,15 +1282,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Next Lecture Glance'), findsOneWidget);
-    expect(find.byKey(const ValueKey('widget_theme_toggle')), findsOneWidget);
+    expect(find.byKey(const ValueKey('widget_theme_toggle')), findsNothing);
     expect(
         find.byKey(const ValueKey('pin_widget_next_lecture')), findsOneWidget);
     expect(
         find.byKey(const ValueKey('pin_widget_ins_academic')), findsOneWidget);
-    await tester.tap(find.text('Dark Theme'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Light Theme'));
-    await tester.pumpAndSettle();
 
     await tester.pumpWidget(_wrap(app, const SettingsScreen()));
     await tester.pumpAndSettle();
@@ -1342,42 +1343,25 @@ void main() {
   });
 
   testWidgets(
-      'WidgetGalleryScreen preview defaults to system brightness and shows notice',
+      'WidgetGalleryScreen preview follows app theme without toggle',
       (tester) async {
     final app = FakeAppState();
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     await tester.pumpWidget(
-      _wrap(app, const WidgetGalleryScreen(key: ValueKey('dark_sys')),
+      _wrap(app, const WidgetGalleryScreen(key: ValueKey('light_app')),
           dark: false),
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.byKey(const ValueKey('widget_system_theme_notice')),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Home screen widgets follow your Android system theme'),
-      findsOneWidget,
-    );
-    final darkSysToggle = tester.widget<ExpressiveSegmentedControl<bool>>(
-      find.byKey(const ValueKey('widget_theme_toggle')),
-    );
-    expect(darkSysToggle.selected, isTrue);
+    expect(find.byKey(const ValueKey('widget_system_theme_notice')), findsNothing);
+    expect(find.byKey(const ValueKey('widget_theme_toggle')), findsNothing);
 
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     await tester.pumpWidget(
-      _wrap(app, const WidgetGalleryScreen(key: ValueKey('light_sys')),
+      _wrap(app, const WidgetGalleryScreen(key: ValueKey('dark_app')),
           dark: true),
     );
     await tester.pumpAndSettle();
 
-    final lightSysToggle = tester.widget<ExpressiveSegmentedControl<bool>>(
-      find.byKey(const ValueKey('widget_theme_toggle')),
-    );
-    expect(lightSysToggle.selected, isFalse);
+    expect(find.byKey(const ValueKey('widget_theme_toggle')), findsNothing);
   });
 
   test('Assignment isDraft and isSubmitted classify drafts vs submitted', () {

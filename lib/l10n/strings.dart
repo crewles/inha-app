@@ -1442,14 +1442,6 @@ class S {
     return '$n черновиков';
   }
 
-  String roomLabel(String room) {
-    final trimmed = room.trim();
-    if (trimmed.isEmpty) return '';
-    final lower = trimmed.toLowerCase();
-    if (lower.startsWith('room ') || lower.startsWith('ауд')) return trimmed;
-    return isRu ? 'Ауд. $trimmed' : 'Room $trimmed';
-  }
-
   String get openCourseHint => isRu ? 'Открыть курс' : 'Open course';
   String get openTimetableHint =>
       isRu ? 'Открыть расписание' : 'Open Timetable tab';
@@ -1749,4 +1741,10 @@ class S {
   String get batteryOptUnrestricted =>
       isRu ? 'Без ограничений' : 'Unrestricted';
   String get batteryOptConfigure => isRu ? 'Настроить' : 'Configure';
+  String get batteryOptPromptTitle =>
+      isRu ? 'Чтобы уведомления приходили вовремя' : 'Keep notifications on time';
+  String get batteryOptPromptBody => isRu
+      ? 'Android может откладывать напоминания о парах, дедлайнах и новых оценках ради экономии заряда. Выберите «Без ограничений» для Inha App — это почти не тратит батарею, приложение проверяет eClass лишь раз в пару часов.'
+      : 'Android can delay class reminders, deadlines, and grade alerts to save power. Setting Inha App to "Unrestricted" keeps alerts and widgets on time — it barely uses battery since sync only runs every couple of hours.';
+  String get batteryOptPromptLaterBtn => isRu ? 'Позже' : 'Later';
 }

@@ -385,22 +385,19 @@ class CoursesScreen extends StatelessWidget {
   }) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final String title;
-    final String subtitle;
+    final String timeText;
+    final String roomText;
     final String? badge;
     final int? targetDayIdx;
 
     if (nextLesson != null) {
       final (entry, dayCode, minsUntil) = nextLesson;
       title = entry.subject;
-      final room = entry.classrooms
+      roomText = entry.classrooms
           .map(TimetableService.cleanClassroomName)
           .where((r) => r.isNotEmpty)
           .join(', ');
-      final roomText = room.isNotEmpty ? s.roomLabel(room) as String : '';
-      subtitle = [
-        if (entry.periodStart.isNotEmpty) entry.periodStart,
-        if (roomText.isNotEmpty) roomText,
-      ].join(' · ');
+      timeText = entry.periodStart;
 
       final dayIdx = TimetableService.dayNames.indexOf(dayCode);
       targetDayIdx = dayIdx >= 0 ? dayIdx : null;
@@ -415,7 +412,8 @@ class CoursesScreen extends StatelessWidget {
       final hasSchedule = app.settings.timetableGroup.trim().isNotEmpty ||
           app.hasTimetableCustomizations;
       title = hasSchedule ? s.widgetNoUpcoming : s.selectGroup;
-      subtitle = '';
+      timeText = '';
+      roomText = '';
       badge = null;
       targetDayIdx = null;
     }
@@ -451,10 +449,33 @@ class CoursesScreen extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (subtitle.isNotEmpty) ...[
+          if (timeText.isNotEmpty || roomText.isNotEmpty) ...[
             const SizedBox(height: 2),
-            Text(
-              subtitle,
+            Text.rich(
+              TextSpan(
+                children: [
+                  if (timeText.isNotEmpty)
+                    TextSpan(
+                      text: roomText.isNotEmpty ? '$timeText · ' : timeText,
+                    ),
+                  if (roomText.isNotEmpty) ...[
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: ExcludeSemantics(
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: Icon(
+                            Icons.meeting_room_outlined,
+                            size: 14,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                    TextSpan(text: roomText),
+                  ],
+                ],
+              ),
               maxLines: textScale > 1.3 ? 2 : 1,
               overflow: TextOverflow.ellipsis,
               style: tt.bodySmall?.copyWith(
