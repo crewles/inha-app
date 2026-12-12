@@ -3,6 +3,7 @@ package uz.inha.inhahub
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabase
 import org.json.JSONArray
 import org.json.JSONObject
@@ -59,13 +60,25 @@ data class WidgetSnapshot(
     val creditsAcquired: String,
     val creditsAttempted: String,
     val activeCourseCount: Int,
-    val pendingDeadlines: List<WidgetDeadline>
+    val pendingDeadlines: List<WidgetDeadline>,
+    val themeMode: String = "system"
 )
 
 object WidgetDbHelper {
     private val tashkentTz = TimeZone.getTimeZone("Asia/Tashkent")
     private val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri")
     private val roomSuffixRegex = Regex("\\s*\\(\\d+\\)\\s*$")
+
+    fun themedContext(context: Context, themeMode: String): Context {
+        val nightBit = when (themeMode) {
+            "light" -> Configuration.UI_MODE_NIGHT_NO
+            "dark" -> Configuration.UI_MODE_NIGHT_YES
+            else -> return context
+        }
+        val config = Configuration(context.resources.configuration)
+        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightBit
+        return context.createConfigurationContext(config)
+    }
 
     fun createOpenTabIntent(context: Context, tabIndex: Int, requestCode: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -116,6 +129,7 @@ object WidgetDbHelper {
 
         var isRu = true
         var group = ""
+        var themeMode = "system"
         val allLessons = ArrayList<WidgetLesson>()
         val customizations = ArrayList<WidgetCustomization>()
         val hiddenIds = HashSet<String>()
@@ -139,6 +153,7 @@ object WidgetDbHelper {
                         when (k) {
                             "language" -> isRu = (v == "ru")
                             "timetable_group" -> group = v.trim()
+                            "theme_mode" -> themeMode = v.trim().ifEmpty { "system" }
                         }
                     }
                 }
@@ -346,7 +361,8 @@ object WidgetDbHelper {
             creditsAcquired = creditsAcq,
             creditsAttempted = creditsAtt,
             activeCourseCount = activeCourses,
-            pendingDeadlines = deadlines
+            pendingDeadlines = deadlines,
+            themeMode = themeMode
         )
     }
 

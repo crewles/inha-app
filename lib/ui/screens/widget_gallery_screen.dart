@@ -189,8 +189,6 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
     'Dec',
   ];
 
-  bool? _previewDark;
-
   Future<void> _pinWidget(
     BuildContext context,
     String key,
@@ -323,9 +321,7 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
-    final systemIsDark =
-        MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    final isDarkPreview = _previewDark ?? systemIsDark;
+    final isDarkPreview = Theme.of(context).brightness == Brightness.dark;
     final palette = isDarkPreview ? _WidgetPalette.dark : _WidgetPalette.light;
 
     final group = app.settings.timetableGroup.trim();
@@ -371,54 +367,6 @@ class _WidgetGalleryScreenState extends State<WidgetGalleryScreen> {
             Text(
               s.widgetGallerySubtitle,
               style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              s.widgetPreviewToggleLabel,
-              style: tt.labelMedium?.copyWith(
-                color: cs.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ExpressiveSegmentedControl<bool>(
-              key: const ValueKey('widget_theme_toggle'),
-              selected: isDarkPreview,
-              onChanged: (v) {
-                AppHaptics.selection();
-                setState(() => _previewDark = v);
-              },
-              segments: [
-                ExpressiveSegment(
-                  value: false,
-                  label: s.widgetPreviewLight,
-                  icon: Icons.light_mode_rounded,
-                ),
-                ExpressiveSegment(
-                  value: true,
-                  label: s.widgetPreviewDark,
-                  icon: Icons.dark_mode_rounded,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              key: const ValueKey('widget_system_theme_notice'),
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 15,
-                  color: cs.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    s.widgetSystemThemeNotice,
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                  ),
-                ),
-              ],
             ),
             const SizedBox(height: 20),
 
