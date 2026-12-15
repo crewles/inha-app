@@ -63,6 +63,9 @@ class CoursesScreen extends StatelessWidget {
       app.effectiveTimetableEntries,
       nowOverride: nowOverride,
     );
+    final breakPeriod = TimetableService.activeBreakPeriod(
+      nowOverride: nowOverride,
+    );
 
     return Scaffold(
       appBar: ExpressiveAppBar(
@@ -299,6 +302,7 @@ class CoursesScreen extends StatelessWidget {
                 tt: tt,
                 s: s,
                 nextLesson: nextLesson,
+                breakPeriod: breakPeriod,
               ),
               const SizedBox(height: 16),
             ],
@@ -382,16 +386,21 @@ class CoursesScreen extends StatelessWidget {
     required TextTheme tt,
     required dynamic s,
     required (ScheduleEntry, String, int?)? nextLesson,
+    required TimetableBreakPeriod? breakPeriod,
   }) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final String overline;
     final String title;
     final String timeText;
     final String roomText;
     final String? badge;
     final int? targetDayIdx;
+    final IconData cardIcon;
+    final bool isBreakCard;
 
     if (nextLesson != null) {
       final (entry, dayCode, minsUntil) = nextLesson;
+      overline = (s.nextLesson as String).toUpperCase();
       title = entry.subject;
       roomText = entry.classrooms
           .map(TimetableService.cleanClassroomName)
@@ -401,6 +410,8 @@ class CoursesScreen extends StatelessWidget {
 
       final dayIdx = TimetableService.dayNames.indexOf(dayCode);
       targetDayIdx = dayIdx >= 0 ? dayIdx : null;
+      cardIcon = Icons.schedule_rounded;
+      isBreakCard = false;
 
       if (minsUntil != null) {
         final raw = s.formatCountdown(minsUntil < 1 ? 1 : minsUntil) as String;
@@ -411,8 +422,20 @@ class CoursesScreen extends StatelessWidget {
     } else {
       final hasSchedule = app.settings.timetableGroup.trim().isNotEmpty ||
           app.hasTimetableCustomizations;
-      title = hasSchedule ? s.widgetNoUpcoming : s.selectGroup;
-      timeText = '';
+      if (breakPeriod != null && hasSchedule) {
+        final isExams = breakPeriod == TimetableBreakPeriod.exams;
+        overline = isExams ? s.examWeekBadge as String : s.winterBreakBadge as String;
+        title = isExams ? s.examWeekTitle as String : s.winterBreakTitle as String;
+        timeText = isExams ? s.examWeekWish as String : s.winterBreakWish as String;
+        cardIcon = isExams ? Icons.school_rounded : Icons.auto_awesome_rounded;
+        isBreakCard = true;
+      } else {
+        overline = (s.nextLesson as String).toUpperCase();
+        title = hasSchedule ? s.widgetNoUpcoming as String : s.selectGroup as String;
+        timeText = '';
+        cardIcon = Icons.schedule_rounded;
+        isBreakCard = false;
+      }
       roomText = '';
       badge = null;
       targetDayIdx = null;
@@ -432,7 +455,7 @@ class CoursesScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            (s.nextLesson as String).toUpperCase(),
+            overline,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: tt.labelSmall?.copyWith(
@@ -476,7 +499,7 @@ class CoursesScreen extends StatelessWidget {
                   ],
                 ],
               ),
-              maxLines: textScale > 1.3 ? 2 : 1,
+              maxLines: isBreakCard ? 3 : (textScale > 1.3 ? 2 : 1),
               overflow: TextOverflow.ellipsis,
               style: tt.bodySmall?.copyWith(
                 color: cs.onSurfaceVariant,
@@ -492,7 +515,7 @@ class CoursesScreen extends StatelessWidget {
         size: 44,
         radius: 14,
         iconSize: 22,
-        icon: Icons.schedule_rounded,
+        icon: cardIcon,
         backgroundColor: cs.primaryFixed,
         iconColor: cs.onPrimaryFixedVariant,
       ),
@@ -509,6 +532,7 @@ class CoursesScreen extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
+      label: timeText.isNotEmpty ? '$overline, $title, $timeText' : '$overline, $title',
       hint: s.openTimetableHint,
       child: ExpressiveCard(
         key: const ValueKey('courses_glance_card'),

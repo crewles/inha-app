@@ -874,6 +874,8 @@ void main() {
   });
 
   group('TimetableScreen customization widget tests', () {
+    final regularSchoolDay = DateTime(2026, 11, 23, 10, 0);
+
     void setTallPortrait(WidgetTester tester) {
       tester.view.physicalSize = const Size(412, 1400);
       tester.view.devicePixelRatio = 1.0;
@@ -887,7 +889,8 @@ void main() {
         (tester) async {
       setTallPortrait(tester);
       final app = InMemoryTimetableAppState();
-      await tester.pumpWidget(_wrapTimetable(app, const TimetableScreen()));
+      await tester.pumpWidget(_wrapTimetable(
+          app, TimetableScreen(nowOverride: regularSchoolDay)));
       await tester.pumpAndSettle();
 
       expect(find.text('Data Structure'), findsAtLeastNWidgets(1));
@@ -937,7 +940,8 @@ void main() {
         note: 'Bring soldering kit',
       );
 
-      await tester.pumpWidget(_wrapTimetable(app, const TimetableScreen()));
+      await tester.pumpWidget(_wrapTimetable(
+          app, TimetableScreen(nowOverride: regularSchoolDay)));
       await tester.pumpAndSettle();
 
       expect(find.text('Robotics Lab'), findsAtLeastNWidgets(1));
@@ -953,7 +957,8 @@ void main() {
         (tester) async {
       setTallPortrait(tester);
       final app = InMemoryTimetableAppState();
-      await tester.pumpWidget(_wrapTimetable(app, const TimetableScreen()));
+      await tester.pumpWidget(_wrapTimetable(
+          app, TimetableScreen(nowOverride: regularSchoolDay)));
       await tester.pumpAndSettle();
 
       expect(find.text('Computer Networks'), findsNothing);
@@ -986,7 +991,8 @@ void main() {
         (tester) async {
       setTallPortrait(tester);
       final app = InMemoryTimetableAppState();
-      await tester.pumpWidget(_wrapTimetable(app, const TimetableScreen()));
+      await tester.pumpWidget(_wrapTimetable(
+          app, TimetableScreen(nowOverride: regularSchoolDay)));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('timetable_edit_mode_btn')));
@@ -1031,7 +1037,8 @@ void main() {
         note: '',
       );
 
-      await tester.pumpWidget(_wrapTimetable(app, const TimetableScreen()));
+      await tester.pumpWidget(_wrapTimetable(
+          app, TimetableScreen(nowOverride: regularSchoolDay)));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('SOCIE 22-01'));
@@ -1055,7 +1062,8 @@ void main() {
     testWidgets('Long press opens quick action sheet in normal mode',
         (tester) async {
       final app = InMemoryTimetableAppState();
-      await tester.pumpWidget(_wrapTimetable(app, const TimetableScreen()));
+      await tester.pumpWidget(_wrapTimetable(
+          app, TimetableScreen(nowOverride: regularSchoolDay)));
       await tester.pumpAndSettle();
 
       await tester.longPress(find.text('Operating Systems').last);
@@ -1083,7 +1091,8 @@ void main() {
         note: '',
       );
 
-      await tester.pumpWidget(_wrapTimetable(app, const TimetableScreen()));
+      await tester.pumpWidget(_wrapTimetable(
+          app, TimetableScreen(nowOverride: regularSchoolDay)));
       await tester.pumpAndSettle();
 
       expect(find.text('No group'), findsOneWidget);
@@ -1096,7 +1105,8 @@ void main() {
       await app.hideTimetableEntry(app.timetableEntries.first);
       app.timetableUpdateNoticeTtNum = '2026_v2';
 
-      await tester.pumpWidget(_wrapTimetable(app, const TimetableScreen()));
+      await tester.pumpWidget(_wrapTimetable(
+          app, TimetableScreen(nowOverride: regularSchoolDay)));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('timetable_updated_notice_banner')),
@@ -1136,7 +1146,11 @@ void main() {
         tester.platformDispatcher.textScaleFactorTestValue = scenario.scale;
         try {
           await tester.pumpWidget(
-            _wrapTimetable(app, const TimetableScreen(), dark: scenario.dark),
+            _wrapTimetable(
+              app,
+              TimetableScreen(nowOverride: regularSchoolDay),
+              dark: scenario.dark,
+            ),
           );
           await tester.pumpAndSettle();
           await tester

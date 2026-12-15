@@ -173,6 +173,22 @@ class S {
   String get autoGroupNoBtn => isRu ? 'Нет, выбрать другую' : 'No, pick another';
   String get nextLesson => isRu ? 'Следующая пара' : 'Next Class';
   String get noLessonsToday => isRu ? 'Пар нет' : 'No classes';
+  String get examWeekBadge => isRu ? 'ЭКЗАМЕНЫ' : 'EXAMS';
+  String get examWeekTitle =>
+      isRu ? 'Экзаменационная неделя' : 'Exam Week';
+  String get examWeekSubtitle =>
+      isRu ? 'На этой неделе пар нет' : 'No classes this week';
+  String get examWeekWish => isRu
+      ? 'На этой неделе пар нет. Желаем уверенности и отличной сдачи всех экзаменов!'
+      : 'There are no classes this week. Wishing you the best of luck on your exams!';
+  String get winterBreakBadge => isRu ? 'КАНИКУЛЫ' : 'WINTER BREAK';
+  String get winterBreakTitle =>
+      isRu ? 'Каникулы до 11.01' : 'Winter Break until Jan 11';
+  String get winterBreakSubtitle =>
+      isRu ? 'Занятий нет до 11 января' : 'No classes until Jan 11';
+  String get winterBreakWish => isRu
+      ? 'Занятий нет — каникулы до 11.01. Желаем отлично отдохнуть и хорошо провести каникулы!'
+      : 'Classes are paused for winter break until Jan 11. Have a wonderful and restful break!';
   List<String> get dayLabels => isRu
       ? ['Пн', 'Вт', 'Ср', 'Чт', 'Пт']
       : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];

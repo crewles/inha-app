@@ -391,7 +391,11 @@ class NotificationService {
 
     // Clear previous class reminder IDs (range 1000..1199)
     await _cancelPendingInRange(1000, 1200);
-    if (!enabled || groupEntries.isEmpty) return;
+    if (!enabled ||
+        groupEntries.isEmpty ||
+        TimetableService.activeBreakPeriod() != null) {
+      return;
+    }
 
     const details = NotificationDetails(
       android: AndroidNotificationDetails(

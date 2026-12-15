@@ -629,7 +629,9 @@ void main() {
   testWidgets('CoursesScreen hides ID and shows matched professor and room',
       (tester) async {
     final app = FakeAppState();
-    await tester.pumpWidget(_wrap(app, const CoursesScreen()));
+    await tester.pumpWidget(
+      _wrap(app, CoursesScreen(nowOverride: DateTime(2026, 11, 23, 10, 0))),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Data Structures & Algorithms'), findsOneWidget);
@@ -720,7 +722,13 @@ void main() {
   testWidgets('TimetableScreen renders hero banner and schedule in dark mode',
       (tester) async {
     final app = FakeAppState();
-    await tester.pumpWidget(_wrap(app, const TimetableScreen(), dark: true));
+    await tester.pumpWidget(
+      _wrap(
+        app,
+        TimetableScreen(nowOverride: DateTime(2026, 11, 23, 10, 0)),
+        dark: true,
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('SOCIE 22-01'), findsOneWidget);
@@ -1197,7 +1205,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.activeTabIndex, 2);
 
-    await tester.pumpWidget(_wrap(app, const TimetableScreen()));
+    await tester.pumpWidget(
+      _wrap(app, TimetableScreen(nowOverride: DateTime(2026, 11, 23, 10, 0))),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Data Structure').first);
     await tester.pumpAndSettle();
@@ -1975,7 +1985,9 @@ void main() {
     final app = FakeAppState();
     app.settings = app.settings.copyWith(timetableGroupAutoDetected: true);
 
-    await tester.pumpWidget(_wrap(app, const TimetableScreen()));
+    await tester.pumpWidget(
+      _wrap(app, TimetableScreen(nowOverride: DateTime(2026, 11, 23, 10, 0))),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('auto_group_confirm_banner')),

@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 
 import '../models/models.dart';
 
+enum TimetableBreakPeriod { exams, winterBreak }
+
 class TimetableService {
   static const String baseUrl = 'https://iut.edupage.org';
   static const String _gsh = '00000000';
@@ -42,6 +44,20 @@ class TimetableService {
       utcPlus5.millisecond,
       utcPlus5.microsecond,
     );
+  }
+
+  // shortcut: hardcoded Dec 2026-Jan 2027 break window; replace if portal exposes academic calendar
+  static TimetableBreakPeriod? activeBreakPeriod({DateTime? nowOverride}) {
+    final now = nowOverride ?? nowTashkent();
+    final today = DateTime(now.year, now.month, now.day);
+    if (today.isBefore(DateTime(2026, 12, 14))) return null;
+    if (today.isBefore(DateTime(2026, 12, 21))) {
+      return TimetableBreakPeriod.exams;
+    }
+    if (today.isBefore(DateTime(2027, 1, 11))) {
+      return TimetableBreakPeriod.winterBreak;
+    }
+    return null;
   }
 
   Future<(List<ScheduleEntry>, String, String)> fetchTimetable({
@@ -217,6 +233,7 @@ class TimetableService {
   }) {
     if (groupEntries.isEmpty) return null;
     final now = nowOverride ?? nowTashkent();
+    if (activeBreakPeriod(nowOverride: now) != null) return null;
     final wd = now.weekday; // 1 = Mon ... 7 = Sun
 
     if (wd <= 5) {

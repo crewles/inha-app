@@ -12,7 +12,9 @@ import '../widgets/timetable_editor_sheets.dart';
 import 'course_detail_screen.dart';
 
 class TimetableScreen extends StatefulWidget {
-  const TimetableScreen({super.key});
+  final DateTime? nowOverride;
+
+  const TimetableScreen({super.key, this.nowOverride});
 
   @override
   State<TimetableScreen> createState() => _TimetableScreenState();
@@ -25,7 +27,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
   @override
   void initState() {
     super.initState();
-    final wd = TimetableService.nowTashkent().weekday;
+    final wd = (widget.nowOverride ?? TimetableService.nowTashkent()).weekday;
     _selectedDayIdx = (wd >= 1 && wd <= 5) ? wd - 1 : 0;
   }
 
@@ -152,7 +154,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
   }
 
   String _formattedSelectedDate(dynamic s) {
-    final now = TimetableService.nowTashkent();
+    final now = widget.nowOverride ?? TimetableService.nowTashkent();
     final monday = now.subtract(Duration(days: now.weekday - 1));
     final target = monday.add(Duration(days: _selectedDayIdx));
     final monName = s.monthShortNames[target.month - 1];
@@ -193,7 +195,9 @@ class _TimetableScreenState extends State<TimetableScreen> {
     final group = app.settings.timetableGroup;
     final effectiveEntries = app.effectiveTimetableEntries;
     final hasScheduleView = group.isNotEmpty || app.hasTimetableCustomizations;
-    if (!hasScheduleView && _isEditMode) {
+    final now = widget.nowOverride ?? TimetableService.nowTashkent();
+    final breakPeriod = TimetableService.activeBreakPeriod(nowOverride: now);
+    if ((!hasScheduleView || breakPeriod != null) && _isEditMode) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _isEditMode) {
           setState(() => _isEditMode = false);
@@ -202,7 +206,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
     }
     final dayCode = TimetableService.dayNames[_selectedDayIdx];
     final dayEntries = TimetableService.filterByDay(effectiveEntries, dayCode);
-    final next = TimetableService.findNextLesson(effectiveEntries);
+    final next = TimetableService.findNextLesson(
+      effectiveEntries,
+      nowOverride: now,
+    );
     final hiddenEntries = app.hiddenBaseTimetableEntries;
 
     return Scaffold(
@@ -212,11 +219,15 @@ class _TimetableScreenState extends State<TimetableScreen> {
       ),
       body: !hasScheduleView
           ? Center(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(32),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (breakPeriod != null) ...[
+                      _buildBreakPeriodCard(context, breakPeriod, tt, s),
+                      const SizedBox(height: 20),
+                    ],
                     SquircleIcon(
                       size: 72,
                       radius: 24,
@@ -329,25 +340,27 @@ class _TimetableScreenState extends State<TimetableScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          CircleActionButton(
-                            key: const ValueKey('timetable_edit_mode_btn'),
-                            icon: _isEditMode
-                                ? Icons.check_rounded
-                                : Icons.edit_rounded,
-                            tooltip:
-                                _isEditMode ? s.doneEditing : s.editTimetable,
-                            backgroundColor: _isEditMode
-                                ? cs.primary
-                                : cs.surfaceContainerHigh,
-                            iconColor: _isEditMode
-                                ? cs.onPrimary
-                                : cs.onSurfaceVariant,
-                            onPressed: () {
-                              AppHaptics.selection();
-                              setState(() => _isEditMode = !_isEditMode);
-                            },
-                          ),
-                          const SizedBox(width: 4),
+                          if (breakPeriod == null) ...[
+                            CircleActionButton(
+                              key: const ValueKey('timetable_edit_mode_btn'),
+                              icon: _isEditMode
+                                  ? Icons.check_rounded
+                                  : Icons.edit_rounded,
+                              tooltip:
+                                  _isEditMode ? s.doneEditing : s.editTimetable,
+                              backgroundColor: _isEditMode
+                                  ? cs.primary
+                                  : cs.surfaceContainerHigh,
+                              iconColor: _isEditMode
+                                  ? cs.onPrimary
+                                  : cs.onSurfaceVariant,
+                              onPressed: () {
+                                AppHaptics.selection();
+                                setState(() => _isEditMode = !_isEditMode);
+                              },
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           CircleActionButton(
                             icon: Icons.sync_rounded,
                             tooltip: s.refresh,
@@ -483,106 +496,111 @@ class _TimetableScreenState extends State<TimetableScreen> {
                     const SizedBox(height: 12),
                     _buildTimetableUpdatedBanner(context, app, cs, tt, s),
                   ],
-                  if (_isEditMode) ...[
-                    const SizedBox(height: 12),
-                    _buildEditToolbar(
-                      context,
-                      app,
-                      dayCode: dayCode,
-                      hiddenCount: hiddenEntries.length,
-                      cs: cs,
-                      tt: tt,
-                      s: s,
-                    ),
-                  ],
-                  if (next != null) ...[
+                  if (breakPeriod != null) ...[
                     const SizedBox(height: 14),
-                    _buildNextLessonCard(context, app, next, tt, s),
-                  ],
-                  const SizedBox(height: 18),
-                  ExpressiveSegmentedControl<int>(
-                    semanticsLabel: s.navTimetable,
-                    itemPadding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 10,
-                    ),
-                    segments: List.generate(
-                      5,
-                      (i) => ExpressiveSegment(
-                        value: i,
-                        label: s.dayLabels[i],
-                        semanticLabel: s.dayFullNames[i],
-                      ),
-                    ),
-                    selected: _selectedDayIdx,
-                    onChanged: (idx) => setState(() => _selectedDayIdx = idx),
-                  ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                s.dayFullNames[_selectedDayIdx],
-                                style: tt.titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            ExpressivePill(
-                              label: s.classesCount(dayEntries.length),
-                              backgroundColor: cs.surfaceContainerHigh,
-                              foregroundColor: cs.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ],
-                        ),
-                        Text(
-                          _formattedSelectedDate(s),
-                          style: tt.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (dayEntries.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 48),
-                      child: Center(
-                        child: Text(
-                          s.noLessonsToday,
-                          style: tt.titleMedium
-                              ?.copyWith(color: cs.onSurfaceVariant),
-                        ),
-                      ),
-                    )
-                  else
-                    for (int i = 0; i < dayEntries.length; i++) ...[
-                      _buildLessonRow(
+                    _buildBreakPeriodCard(context, breakPeriod, tt, s),
+                  ] else ...[
+                    if (_isEditMode) ...[
+                      const SizedBox(height: 12),
+                      _buildEditToolbar(
                         context,
                         app,
-                        dayEntries[i],
-                        dayEntries,
-                        dayCode,
-                        cs,
-                        tt,
-                        s,
+                        dayCode: dayCode,
+                        hiddenCount: hiddenEntries.length,
+                        cs: cs,
+                        tt: tt,
+                        s: s,
                       ),
-                      if (i != dayEntries.length - 1)
-                        const SizedBox(height: 12),
                     ],
+                    if (next != null) ...[
+                      const SizedBox(height: 14),
+                      _buildNextLessonCard(context, app, next, tt, s),
+                    ],
+                    const SizedBox(height: 18),
+                    ExpressiveSegmentedControl<int>(
+                      semanticsLabel: s.navTimetable,
+                      itemPadding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 10,
+                      ),
+                      segments: List.generate(
+                        5,
+                        (i) => ExpressiveSegment(
+                          value: i,
+                          label: s.dayLabels[i],
+                          semanticLabel: s.dayFullNames[i],
+                        ),
+                      ),
+                      selected: _selectedDayIdx,
+                      onChanged: (idx) => setState(() => _selectedDayIdx = idx),
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  s.dayFullNames[_selectedDayIdx],
+                                  style: tt.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              ExpressivePill(
+                                label: s.classesCount(dayEntries.length),
+                                backgroundColor: cs.surfaceContainerHigh,
+                                foregroundColor: cs.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ],
+                          ),
+                          Text(
+                            _formattedSelectedDate(s),
+                            style: tt.labelSmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (dayEntries.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 48),
+                        child: Center(
+                          child: Text(
+                            s.noLessonsToday,
+                            style: tt.titleMedium
+                                ?.copyWith(color: cs.onSurfaceVariant),
+                          ),
+                        ),
+                      )
+                    else
+                      for (int i = 0; i < dayEntries.length; i++) ...[
+                        _buildLessonRow(
+                          context,
+                          app,
+                          dayEntries[i],
+                          dayEntries,
+                          dayCode,
+                          cs,
+                          tt,
+                          s,
+                        ),
+                        if (i != dayEntries.length - 1)
+                          const SizedBox(height: 12),
+                      ],
+                  ],
                 ],
               ),
             ),
@@ -770,6 +788,84 @@ class _TimetableScreenState extends State<TimetableScreen> {
               label: Text(s.resetTimetableBtn),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildBreakPeriodCard(
+    BuildContext context,
+    TimetableBreakPeriod period,
+    TextTheme tt,
+    dynamic s,
+  ) {
+    final isExams = period == TimetableBreakPeriod.exams;
+    final badge = isExams ? s.examWeekBadge as String : s.winterBreakBadge as String;
+    final title = isExams ? s.examWeekTitle as String : s.winterBreakTitle as String;
+    final wish = isExams ? s.examWeekWish as String : s.winterBreakWish as String;
+    final subtitle =
+        isExams ? s.examWeekSubtitle as String : s.winterBreakSubtitle as String;
+    final icon = isExams ? Icons.school_rounded : Icons.auto_awesome_rounded;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+
+    return Semantics(
+      container: true,
+      child: HeroGradientCard(
+        key: const ValueKey('timetable_break_card'),
+        borderRadius: 28,
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.26),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: Icon(icon, size: 15, color: Colors.white),
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      badge,
+                      style: tt.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              style: tt.titleLarge?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              wish,
+              style: tt.bodyMedium?.copyWith(
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _heroBadge(
+              tt,
+              Icons.calendar_month_rounded,
+              subtitle,
+              textScale,
+            ),
+          ],
+        ),
       ),
     );
   }
