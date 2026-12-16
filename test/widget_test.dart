@@ -282,7 +282,7 @@ class FakeAppState extends AppState {
         },
         studentInfo: const {
           'id': 'U2210001',
-          'name': 'SIRAZETDINOV ARTEM',
+          'name': 'DOE JANE',
           'dept': 'SOCIE',
           'grade_year': '3',
           'rank': '12',
@@ -600,8 +600,8 @@ void main() {
     expect(formatCredits('96.0000'), '96');
     expect(formatCredits('3.50'), '3.5');
 
-    expect(formatPersonName('SIRAZETDINOV'), 'Sirazetdinov');
-    expect(formatPersonName('SIRAZETDINOV   ARTEM'), 'Sirazetdinov Artem');
+    expect(formatPersonName('DOE'), 'Doe');
+    expect(formatPersonName('DOE   JANE'), 'Doe Jane');
     expect(formatPersonName('KIM DONG-HYUN'), 'Kim Dong-Hyun');
     expect(formatPersonName("O'TKIR"), "O'tkir");
     expect(formatPersonName('McDonald'), 'McDonald');
@@ -636,7 +636,7 @@ void main() {
 
     expect(find.text('Data Structures & Algorithms'), findsOneWidget);
     expect(find.textContaining('ID:'), findsNothing);
-    expect(find.textContaining('Sirazetdinov'), findsOneWidget);
+    expect(find.textContaining('Doe'), findsOneWidget);
     expect(find.text('Prof. Kim Dong-Hyun'), findsOneWidget);
     expect(find.textContaining('B201'), findsAtLeastNWidgets(1));
     expect(find.text('NEXT CLASS'), findsOneWidget);
@@ -742,7 +742,7 @@ void main() {
     await tester.pumpWidget(_wrap(app, const InsScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sirazetdinov Artem'), findsOneWidget);
+    expect(find.text('Doe Jane'), findsOneWidget);
     expect(find.text('3.96'), findsOneWidget);
     expect(find.text('Computer Algorithms'), findsOneWidget);
 
@@ -760,7 +760,7 @@ void main() {
     final customApp = FakeAppState(withIns: true);
     await tester.pumpWidget(_wrap(customApp, const SettingsScreen()));
     await tester.pumpAndSettle();
-    expect(find.text('Sirazetdinov Artem'), findsOneWidget);
+    expect(find.text('Doe Jane'), findsOneWidget);
     expect(find.text('Change INS Password'), findsNothing);
     expect(find.text('Auto (eClass)'), findsNothing);
     expect(find.text('Custom'), findsNothing);
@@ -2052,8 +2052,8 @@ void main() {
       <form action="https://eclass.inha.ac.kr/user/user_edit.php" class="mform">
         <input type="hidden" name="id" value="3926" />
         <input type="hidden" name="sesskey" value="abc123" />
-        <input type="text" name="firstname" value="ARTEM" />
-        <input type="email" name="email" value="a@inha.uz" />
+        <input type="text" name="firstname" value="JANE" />
+        <input type="email" name="email" value="student@example.edu" />
         <select name="lang">
           <option value="ko">Korean</option>
           <option value="en" selected="selected">English</option>
@@ -2067,8 +2067,8 @@ void main() {
     final fields = EclassService.parseProfileEditFormFields(html);
     expect(fields['id'], '3926');
     expect(fields['sesskey'], 'abc123');
-    expect(fields['firstname'], 'ARTEM');
-    expect(fields['email'], 'a@inha.uz');
+    expect(fields['firstname'], 'JANE');
+    expect(fields['email'], 'student@example.edu');
     expect(fields['lang'], 'en');
     expect(fields.containsKey('deletepicture'), isFalse);
     expect(fields.containsKey('submitbutton'), isFalse);
@@ -2265,7 +2265,7 @@ Here is your review:
   "estimated_score": "9/10",
   "checklist": [
     {"requirement": "Прослушивание порта", "status": "met", "note": "Порт 5000"},
-    {"requirement": "Компиляция без изменений", "status": "partial", "note": "Объявление package U2510049 требует, чтобы файл лежал в папке с тем же имен''';
+    {"requirement": "Компиляция без изменений", "status": "partial", "note": "Объявление package U2210001 требует, чтобы файл лежал в папке с тем же имен''';
 
     final glmParsed = AiReviewService.parseReviewResponse(
       truncatedGlm,
@@ -2284,7 +2284,7 @@ Here is your review:
     expect(glmParsed.checklist.length, 2);
     expect(glmParsed.checklist.first.status, 'met');
     expect(glmParsed.checklist.last.status, 'partial');
-    expect(glmParsed.checklist.last.note, contains('Объявление package U2510049'));
+    expect(glmParsed.checklist.last.note, contains('Объявление package U2210001'));
 
     const afterComma = '{"summary": "Good", "checklist": [{"requirement": "R1", "status": "met"},';
     final commaParsed = AiReviewService.parseReviewResponse(

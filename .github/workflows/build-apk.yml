@@ -19,6 +19,8 @@ concurrency:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   resolve-version:
@@ -205,6 +207,16 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Generate SHA-256 checksums
+        run: |
+          (cd release-assets && sha256sum inha-app-* > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release-assets/inha-app-*
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -219,6 +231,9 @@ jobs:
           if [ -f "$IPA" ]; then
             ASSETS+=("$IPA")
             RELEASE_TITLE="Inha App $TAG (Android & iOS)"
+          fi
+          if [ -f "release-assets/SHA256SUMS.txt" ]; then
+            ASSETS+=("release-assets/SHA256SUMS.txt")
           fi
           IS_PRERELEASE="${{ needs.resolve-version.outputs.is_prerelease }}"
           NOTES_FILE=""

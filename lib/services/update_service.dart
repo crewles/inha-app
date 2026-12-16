@@ -339,6 +339,15 @@ class UpdateService {
         bytes[3] == 0x04;
   }
 
+  static bool isAllowedApkDownloadUrl(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || uri.scheme != 'https') return false;
+    final host = uri.host.toLowerCase();
+    return host == 'github.com' ||
+        host == 'githubusercontent.com' ||
+        host.endsWith('.githubusercontent.com');
+  }
+
   Future<ApkInstallResult> downloadAndInstallApk({
     required AppReleaseInfo release,
     void Function(int received, int total)? onProgress,
@@ -348,7 +357,7 @@ class UpdateService {
     Future<bool> Function()? canInstallOverride,
   }) async {
     final apkUrl = release.apkUrl?.trim() ?? '';
-    if (apkUrl.isEmpty || !apkUrl.startsWith('https://')) {
+    if (!isAllowedApkDownloadUrl(apkUrl)) {
       return const ApkInstallResult(
         status: ApkInstallStatus.failed,
         errorMessage: 'Invalid APK URL',

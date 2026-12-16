@@ -138,6 +138,29 @@ The app is not on the App Store, so an unsigned **`inha-app-v...-ios-unsigned.ip
 
 ---
 
+## Security & Permissions
+
+All network traffic goes directly from your phone to official university portals (`eclass.inha.ac.kr`, `ins.inha.uz`, `iut.edupage.org`) with zero developer servers, zero analytics, and zero ads. Cloud/ADB backups (`allowBackup="false"`) and iOS file sharing are disabled so local credentials never leave the device sandbox.
+
+| Capability / Permission | Why it is needed |
+| :--- | :--- |
+| `REQUEST_INSTALL_PACKAGES` | Optional in-app installer for GitHub Releases APKs (`github.com` / `*.githubusercontent.com` only); cached APKs are auto-deleted after install. |
+| `SCHEDULE_EXACT_ALARM` & `RECEIVE_BOOT_COMPLETED` | Fires class/deadline notifications on time and restores scheduled reminders after device reboot. |
+| `ins.inha.uz` HTTP fallback | Connects over `https://ins.inha.uz` first and falls back to `http://ins.inha.uz` only if HTTPS fails; TLS override is restricted strictly to `ins.inha.uz`. |
+| Shorebird OTA (`api.shorebird.dev`) | Delivers Dart/UI hotfixes without re-downloading an APK; patches are built publicly via [shorebird-patch.yml](.github/workflows/shorebird-patch.yml) on `v*-patch.*` tags. |
+| AI Check (BYOK) & ML Kit Scanner | AI Check runs only when you press it with your own API key; document edge detection runs on-device via Google Play Services ML Kit. |
+
+### Verifying Release Artifacts
+
+Every release publishes `SHA256SUMS.txt` and GitHub build provenance attestations generated directly from CI:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+gh attestation verify inha-app-vX.Y.Z-arm64.apk --repo crewles/inha-app
+```
+
+---
+
 ## Build from Source
 
 Prerequisites: **Flutter** (`stable`, Dart `^3.5.0`), **JDK 17+**, **Android SDK** (`compileSdk 36`, `minSdk 24`). For iOS builds: **macOS + Xcode** (iOS `15.5+`).

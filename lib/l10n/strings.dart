@@ -982,6 +982,19 @@ class S {
       ? 'Только проверка и доставка обновлений (версия, платформа и анонимный ID установки; без личных данных)'
       : 'App updates & patches only (version, platform & anonymous install ID; zero personal data)';
   String get privacyBadgeUpdates => isRu ? 'Обновления' : 'Updates';
+  String get privacyEndpointAiHost =>
+      isRu ? 'Выбранный вами AI-провайдер' : 'Your chosen AI provider';
+  String get privacyEndpointAiSub => isRu
+      ? 'Только когда вы запускаете AI-проверку со своим API-ключом (Gemini, OpenAI, OpenRouter, Groq или свой URL)'
+      : 'Only when you run AI Check with your own API key (Gemini, OpenAI, OpenRouter, Groq, or custom URL)';
+  String get privacyBadgeOptional => isRu ? 'По выбору' : 'Optional';
+  String get privacyEndpointScannerHost => isRu
+      ? 'Сканер документов (Google ML Kit)'
+      : 'Document Scanner (Google ML Kit)';
+  String get privacyEndpointScannerSub => isRu
+      ? 'Распознавание страниц работает на устройстве через Google Play Services; сканы не отправляются разработчику'
+      : 'Page detection & cropping run on-device via Google Play Services; scans are never sent to the developer';
+  String get privacyBadgeOnDevice => isRu ? 'На устройстве' : 'On-device';
   String get privacyCard3Overline =>
       isRu ? 'ХРАНЕНИЕ И ОЧИСТКА' : 'STORAGE & REMOVAL';
   String get privacyCard3Title =>

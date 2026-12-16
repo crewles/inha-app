@@ -26,7 +26,7 @@ Target: `https://eclass.inha.ac.kr` (Moodle 3.2.2 + Ubion plugins).
 
 Target: `ins.inha.uz` (`/ITIS/Start.aspx`).
 
-- **HTTP → HTTPS Fallback**: Connects to `http://ins.inha.uz` first and falls back to `https://ins.inha.uz` on socket failure; configures `badCertificateCallback` on `IOHttpClientAdapter` to tolerate campus certificate quirks.
+- **HTTPS → HTTP Fallback**: Connects to `https://ins.inha.uz` first and falls back to `http://ins.inha.uz` on socket failure; configures `badCertificateCallback` on `IOHttpClientAdapter` strictly for `ins.inha.uz` (`InsService.isTrustedInsHost`) to tolerate campus certificate quirks without bypassing TLS for other hosts.
 - **Encoding & Fallback**: Decodes `EUC-KR` XML responses via `package:charset` with HTML parsing fallback.
 - **Credentials**: Uses the eClass password by default unless an explicit `ins_password` is saved in `credentials`.
 

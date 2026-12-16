@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:inhahub/models/models.dart';
+import 'package:inhahub/services/ins_service.dart';
 import 'package:inhahub/services/update_service.dart';
 import 'package:inhahub/state/app_state.dart';
 import 'package:inhahub/ui/screens/courses_screen.dart';
@@ -368,20 +369,47 @@ void main() {
     });
 
     testWidgets(
-        'PrivacyPolicyScreen discloses GitHub and Shorebird update endpoints',
+        'PrivacyPolicyScreen discloses GitHub, Shorebird, AI, and ML Kit in EN/RU and dark theme',
         (tester) async {
       final app = _TestAppState();
       await tester.pumpWidget(_wrapScreen(app, const PrivacyPolicyScreen()));
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('api.github.com • api.shorebird.dev'),
+        find.text('Document Scanner (Google ML Kit)'),
         250,
       );
       await tester.pumpAndSettle();
 
       expect(find.text('api.github.com • api.shorebird.dev'), findsOneWidget);
       expect(find.text('Updates'), findsOneWidget);
+      expect(find.text('Your chosen AI provider'), findsOneWidget);
+      expect(find.text('Optional'), findsOneWidget);
+      expect(find.text('Document Scanner (Google ML Kit)'), findsOneWidget);
+      expect(find.text('On-device'), findsOneWidget);
+
+      app.settings = const AppSettings(language: 'ru');
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: MaterialApp(
+            theme: AppTheme.buildTheme(AppTheme.darkColorScheme),
+            home: const PrivacyPolicyScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Сканер документов (Google ML Kit)'),
+        250,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Выбранный вами AI-провайдер'), findsOneWidget);
+      expect(find.text('По выбору'), findsOneWidget);
+      expect(find.text('Сканер документов (Google ML Kit)'), findsOneWidget);
+      expect(find.text('На устройстве'), findsOneWidget);
     });
   });
 
@@ -511,6 +539,71 @@ void main() {
       expect(res.status, ApkInstallStatus.permissionRequired);
       expect(res.apkPath, isNotNull);
       expect(File(res.apkPath!).existsSync(), isTrue);
+    });
+
+    test('isTrustedInsHost restricts TLS override strictly to ins.inha.uz', () {
+      expect(InsService.isTrustedInsHost('ins.inha.uz'), isTrue);
+      expect(InsService.isTrustedInsHost('INS.INHA.UZ'), isTrue);
+      expect(InsService.isTrustedInsHost('eclass.inha.ac.kr'), isFalse);
+      expect(InsService.isTrustedInsHost('evil.ins.inha.uz'), isFalse);
+      expect(InsService.isTrustedInsHost('ins.inha.uz.evil.com'), isFalse);
+    });
+
+    test('isAllowedApkDownloadUrl accepts only GitHub HTTPS hosts', () {
+      expect(
+        UpdateService.isAllowedApkDownloadUrl(
+          'https://github.com/crewles/inha-app/releases/download/v1.3.0/app.apk',
+        ),
+        isTrue,
+      );
+      expect(
+        UpdateService.isAllowedApkDownloadUrl(
+          'https://objects.githubusercontent.com/github-production-release-asset/app.apk',
+        ),
+        isTrue,
+      );
+      expect(
+        UpdateService.isAllowedApkDownloadUrl(
+          'http://github.com/crewles/inha-app/releases/download/v1.3.0/app.apk',
+        ),
+        isFalse,
+      );
+      expect(
+        UpdateService.isAllowedApkDownloadUrl('https://evil.example.com/app.apk'),
+        isFalse,
+      );
+      expect(
+        UpdateService.isAllowedApkDownloadUrl(
+          'https://github.com.evil.com/app.apk',
+        ),
+        isFalse,
+      );
+    });
+
+    test('rejects non-GitHub APK URL before making any HTTP call', () async {
+      var httpCalls = 0;
+      final dio = Dio();
+      dio.httpClientAdapter = _StubHttpAdapter((_) async {
+        httpCalls++;
+        return ResponseBody.fromBytes(const <int>[], 200);
+      });
+      final svc = UpdateService(dio: dio, otaClient: _FakeOtaClient());
+
+      final res = await svc.downloadAndInstallApk(
+        release: const AppReleaseInfo(
+          version: '1.3.0',
+          tagName: 'v1.3.0',
+          title: 'v1.3.0',
+          notes: '',
+          htmlUrl: 'https://github.com/crewles/inha-app/releases/tag/v1.3.0',
+          apkUrl: 'https://evil.example.com/app.apk',
+          apkName: 'app.apk',
+        ),
+      );
+
+      expect(res.status, ApkInstallStatus.failed);
+      expect(res.errorMessage, 'Invalid APK URL');
+      expect(httpCalls, 0);
     });
 
     test('rejects corrupted non-APK payload and deletes part file', () async {

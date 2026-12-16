@@ -29,6 +29,9 @@ class InsService {
     'Accept-Language': 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7',
   };
 
+  static bool isTrustedInsHost(String host) =>
+      host.toLowerCase() == 'ins.inha.uz';
+
   Dio _createDio(CookieJar jar) {
     final dio = Dio(
       BaseOptions(
@@ -43,7 +46,8 @@ class InsService {
     dio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
         final client = HttpClient();
-        client.badCertificateCallback = (_, __, ___) => true;
+        // ins.inha.uz occasionally serves an incomplete/campus cert chain; never bypass TLS for other hosts.
+        client.badCertificateCallback = (_, host, __) => isTrustedInsHost(host);
         return client;
       },
     );
@@ -58,19 +62,19 @@ class InsService {
     final jar = CookieJar();
     final dio = _createDio(jar);
 
-    // 1. Fetch login page (try HTTP first, fallback to HTTPS on socket failure).
+    // 1. Fetch login page (try HTTPS first, fallback to HTTP on socket failure).
     late RedirectResponse<String> r1;
     try {
       r1 = await requestWithRedirects<String>(
         dio,
-        '$baseUrl/ITIS/Start.aspx',
+        '$httpsBaseUrl/ITIS/Start.aspx',
         options: Options(responseType: ResponseType.plain),
       );
     } catch (e) {
       try {
         r1 = await requestWithRedirects<String>(
           dio,
-          '$httpsBaseUrl/ITIS/Start.aspx',
+          '$baseUrl/ITIS/Start.aspx',
           options: Options(responseType: ResponseType.plain),
         );
       } catch (e2) {
